@@ -1,0 +1,176 @@
+import { suitOf, rankOf, type Card } from "./cards";
+import { toHandClass } from "./hand";
+import {
+  applyAction,
+  initHand,
+  legalActions,
+  previewLabel,
+  actionLabel,
+  type Position,
+  type Action,
+  type ActionRecord,
+  type HandState,
+} from "./table";
+
+const state: { hand: HandState; selected: number | null } = {
+  hand: initHand(),
+  /** モーダルで表示中の履歴のインデックス */
+  selected: null,
+};
+
+const SUIT_SYMBOL = { s: "♠", h: "♥", d: "♦", c: "♣" } as const;
+const KEY_TO_ACTION: Record<string, Action> = { r: "raise", c: "call", x: "check", f: "fold" };
+const ACTION_KEY: Record<Action, string> = { raise: "R", call: "C", check: "X", fold: "F" };
+
+const app = document.querySelector<HTMLDivElement>("#app")!;
+
+function cardHtml(card: Card): string {
+  const s = suitOf(card);
+  return `<span class="card suit-${s}">${rankOf(card)}${SUIT_SYMBOL[s]}</span>`;
+}
+
+const CARD_BACKS = `<span class="card back"></span><span class="card back"></span>`;
+
+/** 現在のハンドのアクション履歴（手番の人は「??」） */
+type HistoryItem = { position: Position; handClass: string; action: string; current: boolean };
+
+/** 履歴用の短い表記（ボタンの表記とは別） */
+function historyLabel(r: ActionRecord): string {
+  switch (r.action) {
+    case "fold":
+      return "F";
+    case "call":
+      return "Call";
+    default:
+      return actionLabel(r);
+  }
+}
+
+function actionLines(hand: HandState): HistoryItem[] {
+  const handOf = (pos: Position) => toHandClass(hand.seats.find((s) => s.position === pos)!.cards);
+  const done = hand.history.map((r) => ({ position: r.position, handClass: handOf(r.position), action: historyLabel(r), current: false }));
+  if (hand.toAct === null) return done;
+  const actor = hand.seats[hand.toAct]!;
+  return [...done, { position: actor.position, handClass: toHandClass(actor.cards), action: "??", current: true }];
+}
+
+function modalHtml(item: HistoryItem): string {
+  return `
+    <div class="modal-backdrop" data-close-modal>
+      <div class="modal" role="dialog" aria-modal="true">
+        <button class="modal-close" data-close-modal aria-label="閉じる">×</button>
+        <dl>
+          <dt>ポジション</dt><dd>${item.position}</dd>
+          <dt>ハンド</dt><dd>${item.handClass}</dd>
+          <dt>アクション</dt><dd>${item.action}</dd>
+        </dl>
+      </div>
+    </div>`;
+}
+
+function render(): void {
+  const { hand } = state;
+  const done = hand.toAct === null;
+
+  const seatsHtml = hand.seats
+    .map((seat, i) => {
+      const isActor = i === hand.toAct;
+      const cls = ["seat", `seat-${i}`, isActor && "acting", seat.folded && "folded"].filter(Boolean).join(" ");
+      const showCards = isActor || done;
+      return `
+        <div class="${cls}">
+          <div class="pos">${seat.position}</div>
+          <div class="cards">${showCards ? seat.cards.map(cardHtml).join("") : CARD_BACKS}</div>
+        </div>
+        ${seat.committed > 0 ? `<div class="chips bet-${i}"><span class="amount">${seat.committed}</span>bb</div>` : ""}`;
+    })
+    .join("");
+
+  const controls = done
+    ? `<div class="result">
+         <button id="next" class="btn">次のハンド <kbd>Space</kbd></button>
+       </div>`
+    : `<div class="actions">${legalActions(hand)
+        .map(
+          (a) => `<button data-action="${a}" class="btn btn-${a}">${previewLabel(hand, a)}
+            <kbd>${ACTION_KEY[a]}</kbd></button>`,
+        )
+        .join("")}</div>`;
+
+  const items = actionLines(hand);
+  const lineHtml = `<ol class="hand-history">${items
+    .map((item, i) => `<li data-history="${i}"${item.current ? ' class="current"' : ""}><span class="hh-player"><span>${item.position}</span><span>${item.handClass}</span></span><span class="hh-action">${item.action}</span></li>`)
+    .join("")}</ol>`;
+
+  app.innerHTML = `
+    <main>
+      <h1>Preflop Trainer <small>6-max / 100bb</small></h1>
+      ${lineHtml}
+      <div class="table">
+        ${seatsHtml}
+        <div class="dealer-button"></div>
+      </div>
+      ${controls}
+    </main>
+    ${state.selected !== null && items[state.selected] ? modalHtml(items[state.selected]!) : ""}`;
+
+  // 履歴が見切れる場合のみ、最新（右端）が見えるようにスクロール
+  const history = app.querySelector<HTMLElement>(".hand-history");
+  if (history && history.scrollWidth > history.clientWidth) {
+    history.scrollLeft = history.scrollWidth - history.clientWidth;
+  }
+}
+
+function choose(action: Action): void {
+  if (!legalActions(state.hand).includes(action)) return;
+  state.hand = applyAction(state.hand, action);
+  render();
+}
+
+function next(): void {
+  state.hand = initHand();
+  render();
+}
+
+function openModal(index: number): void {
+  state.selected = index;
+  render();
+}
+
+function closeModal(): void {
+  state.selected = null;
+  render();
+}
+
+app.addEventListener("click", (e) => {
+  const el = e.target as HTMLElement;
+  // モーダル内側のクリックでは閉じない（背景と×ボタンのみ）
+  if (el.closest(".modal") && !el.closest(".modal-close")) return;
+  if (el.closest("[data-close-modal]")) return closeModal();
+
+  const historyItem = el.closest<HTMLElement>("[data-history]");
+  if (historyItem) return openModal(Number(historyItem.dataset.history));
+
+  const target = el.closest<HTMLElement>("[data-action], #next");
+  if (!target) return;
+  if (target.id === "next") next();
+  else choose(target.dataset.action as Action);
+});
+
+document.addEventListener("keydown", (e) => {
+  if (e.repeat) return;
+  // モーダル表示中は Esc で閉じるのみ（アクションのショートカットは無効）
+  if (state.selected !== null) {
+    if (e.key === "Escape") closeModal();
+    return;
+  }
+  const done = state.hand.toAct === null;
+  const action = KEY_TO_ACTION[e.key.toLowerCase()];
+  if (action && !done) choose(action);
+  else if ((e.key === " " || e.key === "Enter") && done) {
+    e.preventDefault();
+    next();
+  }
+});
+
+render();

@@ -1,0 +1,133 @@
+:root {
+  font-family: system-ui, -apple-system, "Hiragino Sans", sans-serif;
+  color: #e8ecef;
+  background: #14181c;
+}
+body { margin: 0; }
+main { max-width: 720px; margin: 0 auto; padding: 24px 16px 48px; }
+h1 { font-size: 20px; margin: 0 0 8px; }
+h1 small { font-weight: 400; color: #8a949e; margin-left: 8px; font-size: 14px; }
+
+/* 卓 */
+.table {
+  position: relative;
+  height: 340px;
+  margin: 0 auto 24px;
+  border-radius: 170px;
+  background: radial-gradient(ellipse at center, #1f6b45 0%, #164d33 100%);
+  border: 10px solid #3a2a1c;
+}
+.seat {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  display: flex; flex-direction: column; align-items: center; gap: 4px;
+  padding: 6px 10px; border-radius: 10px;
+  background: rgba(0, 0, 0, 0.45);
+  min-width: 96px;
+}
+.seat.acting { outline: 2px solid #f2c14e; }
+.seat.folded { opacity: 0.4; }
+.pos { font-size: 15px; font-weight: 700; }
+/* UTG, HJ, CO, BTN, SB, BB を時計回りに（BTNが一番下） */
+.seat-0 { left: 50%; top: 8%; }
+.seat-1 { left: 82%; top: 22%; }
+.seat-2 { left: 82%; top: 78%; }
+.seat-3 { left: 50%; top: 92%; }
+.seat-4 { left: 18%; top: 78%; }
+.seat-5 { left: 18%; top: 22%; }
+
+/* 各席のベット額（席と卓中央の間） */
+.chips {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  font-size: 13px; font-weight: 600; color: #f2c14e;
+  pointer-events: none;
+}
+/* ディーラーボタン（BTN席=seat-3 の左。席幅 116px の半分 + 余白 8px + ボタン半径 11px） */
+.dealer-button {
+  position: absolute;
+  left: calc(50% - 90px); top: calc(92% - 20px);
+  transform: translate(-50%, -50%);
+  width: 22px; height: 22px; border-radius: 50%;
+  background: #9aa3ab;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.5);
+  pointer-events: none;
+}
+.chips .amount { font-size: 20px; font-weight: 700; margin-right: 1px; }
+.bet-0 { left: 50%; top: 26%; }
+.bet-1 { left: 70%; top: 35%; }
+.bet-2 { left: 70%; top: 65%; }
+.bet-3 { left: 50%; top: 74%; }
+.bet-4 { left: 30%; top: 65%; }
+.bet-5 { left: 30%; top: 35%; }
+
+/* カード（4色デッキ） */
+.cards { display: flex; gap: 4px; }
+.card {
+  display: inline-grid; place-items: center;
+  width: 34px; height: 46px; border-radius: 5px;
+  background: #fff; font-weight: 700; font-size: 16px;
+}
+.card.back { background: repeating-linear-gradient(45deg, #2c4a7a 0 4px, #24406b 4px 8px); }
+.suit-s { color: #111; }
+.suit-h { color: #d22; }
+.suit-d { color: #1c6fd6; }
+.suit-c { color: #1a8a3a; }
+.acting .card { width: 42px; height: 56px; font-size: 20px; }
+
+/* 操作 */
+.actions, .result { display: flex; gap: 12px; justify-content: center; align-items: center; flex-wrap: wrap; }
+.btn {
+  font: inherit; font-weight: 600; color: #fff;
+  border: 0; border-radius: 8px; padding: 12px 18px; cursor: pointer;
+  background: #3b4652;
+}
+.btn:hover { filter: brightness(1.15); }
+.btn-raise { background: #c2412d; }
+.btn-call { background: #2d7fc2; }
+.btn-check { background: #2d9c6b; }
+.btn-fold { background: #55606b; }
+kbd { margin-left: 8px; font-size: 11px; opacity: 0.7; font-family: inherit; }
+
+.hand-history {
+  list-style: none; padding: 0; margin: 0 0 16px;
+  display: flex; flex-wrap: nowrap; justify-content: flex-start; gap: 4px 4px;
+  overflow-x: auto;
+  scrollbar-width: none;
+  font-size: 14px; color: #b7c0c8;
+}
+.hand-history::-webkit-scrollbar { display: none; }
+.hand-history li {
+  display: flex; flex-shrink: 0; white-space: nowrap;
+  border-radius: 3px;
+  overflow: hidden;
+}
+.hand-history li > span { padding: 4px 8px; }
+/* 手番の人。overflow で外側が切れないよう内側に描く */
+.hand-history li.current { outline: 2px solid #f2c14e; outline-offset: -2px; }
+.hh-player { background: #2a2e32; font-weight: 600; font-size: 12px; display: flex; align-items: center; gap: 8px; }
+.hh-action { background: #50565c; color: #fff; }
+
+/* 履歴モーダル */
+.hand-history li { cursor: pointer; }
+.modal-backdrop {
+  position: fixed; inset: 0;
+  display: grid; place-items: center;
+  background: rgba(0, 0, 0, 0.6);
+  z-index: 10;
+}
+.modal {
+  position: relative;
+  min-width: 260px; padding: 24px 28px;
+  border-radius: 10px;
+  background: #1f252b;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.5);
+}
+.modal-close {
+  position: absolute; top: 8px; right: 10px;
+  border: 0; background: none; color: #8a949e;
+  font-size: 20px; cursor: pointer;
+}
+.modal dl { display: grid; grid-template-columns: auto 1fr; gap: 8px 16px; margin: 0; }
+.modal dt { color: #8a949e; font-size: 13px; }
+.modal dd { margin: 0; font-weight: 600; }
