@@ -6,7 +6,6 @@
 body { margin: 0; }
 main { max-width: 720px; margin: 0 auto; padding: 24px 16px 48px; }
 h1 { font-size: 20px; margin: 0 0 8px; }
-h1 small { font-weight: 400; color: #8a949e; margin-left: 8px; font-size: 14px; }
 
 /* 卓 */
 .table {
@@ -24,6 +23,14 @@ h1 small { font-weight: 400; color: #8a949e; margin-left: 8px; font-size: 14px; 
   padding: 6px 10px; border-radius: 10px;
   background: rgba(0, 0, 0, 0.45);
   min-width: 96px;
+}
+/* 卓中央のゲーム情報 */
+.table-info {
+  position: absolute; left: 50%; top: 50%;
+  transform: translate(-50%, -50%);
+  font-size: 14px; color: rgba(255, 255, 255, 0.55);
+  white-space: nowrap;
+  pointer-events: none;
 }
 .seat.acting { outline: 2px solid #f2c14e; }
 .seat.folded { opacity: 0.4; }
@@ -131,3 +138,31 @@ kbd { margin-left: 8px; font-size: 11px; opacity: 0.7; font-family: inherit; }
 .modal dl { display: grid; grid-template-columns: auto 1fr; gap: 8px 16px; margin: 0; }
 .modal dt { color: #8a949e; font-size: 13px; }
 .modal dd { margin: 0; font-weight: 600; }
+
+/* スマホ幅 */
+@media (max-width: 480px) {
+  main { padding: 16px 8px 32px; }
+  h1 { display: none; }
+  .btn kbd { display: none; }
+  /* 縦長の卓。999px は短辺の半分に丸められ、角の丸い縦長の形になる */
+  .table { height: 440px; border-radius: 999px; border-width: 6px; }
+  .seat-0 { left: 50%; top: 7%; }
+  .seat-1 { left: 80%; top: 28%; }
+  .seat-2 { left: 80%; top: 72%; }
+  .seat-3 { left: 50%; top: 93%; }
+  .seat-4 { left: 20%; top: 72%; }
+  .seat-5 { left: 20%; top: 28%; }
+  .bet-0 { left: 50%; top: 22%; }
+  .bet-1 { left: 62%; top: 38%; }
+  .bet-2 { left: 62%; top: 62%; }
+  .bet-3 { left: 50%; top: 78%; }
+  .bet-4 { left: 38%; top: 62%; }
+  .bet-5 { left: 38%; top: 38%; }
+  .seat { min-width: 72px; padding: 4px 6px; }
+  .pos { font-size: 13px; }
+  .card { width: 28px; height: 38px; font-size: 14px; }
+  .acting .card { width: 34px; height: 46px; font-size: 16px; }
+  /* 席幅 84px（カード 34*2 + gap 4 + padding 12）の半分 + 余白 6px + ボタン半径 11px */
+  .dealer-button { left: calc(50% - 59px); top: calc(93% - 20px); }
+  .chips .amount { font-size: 16px; }
+}

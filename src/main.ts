@@ -104,9 +104,10 @@ function render(): void {
 
   app.innerHTML = `
     <main>
-      <h1>Preflop Trainer <small>6-max / 100bb</small></h1>
+      <h1>Preflop Trainer</h1>
       ${lineHtml}
       <div class="table">
+        <div class="table-info">no ante / no rake</div>
         ${seatsHtml}
         <div class="dealer-button"></div>
       </div>
