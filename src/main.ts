@@ -5,17 +5,34 @@ import {
   initHand,
   legalActions,
   previewLabel,
+  previewAction,
   actionLabel,
   type Position,
   type Action,
   type ActionRecord,
   type HandState,
+  type Rules,
 } from "./table";
 
-const state: { hand: HandState; selected: number | null } = {
+const RULES_STORAGE_KEY = "preflop-trainer:rules";
+const DEFAULT_RULES: Rules = { blindChop: false };
+
+function loadRules(): Rules {
+  const raw = localStorage.getItem(RULES_STORAGE_KEY);
+  if (raw === null) return DEFAULT_RULES;
+  try {
+    return { ...DEFAULT_RULES, ...(JSON.parse(raw) as Partial<Rules>) };
+  } catch (e) {
+    console.warn("保存された設定を読み込めなかったため、初期設定を使います", e);
+    return DEFAULT_RULES;
+  }
+}
+
+const state: { hand: HandState; selected: number | null; rules: Rules } = {
   hand: initHand(),
   /** モーダルで表示中の履歴のインデックス */
   selected: null,
+  rules: loadRules(),
 };
 
 const SUIT_SYMBOL = { s: "♠", h: "♥", d: "♦", c: "♣" } as const;
@@ -82,7 +99,7 @@ function render(): void {
           <div class="pos">${seat.position}</div>
           <div class="cards">${showCards ? seat.cards.map(cardHtml).join("") : CARD_BACKS}</div>
         </div>
-        ${seat.committed > 0 ? `<div class="chips bet-${i}"><span class="amount">${seat.committed}</span>bb</div>` : ""}`;
+        ${seat.committed > 0 ? `<div class="chips bet-${i}">${seat.committed}</div>` : ""}`;
     })
     .join("");
 
@@ -90,9 +107,10 @@ function render(): void {
     ? `<div class="result">
          <button id="next" class="btn">次のハンド <kbd>Space</kbd></button>
        </div>`
-    : `<div class="actions">${legalActions(hand)
+    : `<div class="actions">${[...legalActions(hand)]
+        .reverse() // 表示は fold → check/call → raise の順
         .map(
-          (a) => `<button data-action="${a}" class="btn btn-${a}">${previewLabel(hand, a)}
+          (a) => `<button data-action="${a}" class="btn btn-${previewAction(hand, a).allIn ? "allin" : a}">${previewLabel(hand, a)}
             <kbd>${ACTION_KEY[a]}</kbd></button>`,
         )
         .join("")}</div>`;
@@ -108,6 +126,10 @@ function render(): void {
       ${lineHtml}
       <div class="table">
         <div class="table-info">no ante / no rake</div>
+        <label class="chop-toggle">
+          <input type="checkbox" id="blind-chop"${state.rules.blindChop ? " checked" : ""} />
+          Blind chop
+        </label>
         ${seatsHtml}
         <div class="dealer-button"></div>
       </div>
@@ -124,7 +146,13 @@ function render(): void {
 
 function choose(action: Action): void {
   if (!legalActions(state.hand).includes(action)) return;
-  state.hand = applyAction(state.hand, action);
+  state.hand = applyAction(state.hand, action, state.rules);
+  render();
+}
+
+function setBlindChop(enabled: boolean): void {
+  state.rules = { ...state.rules, blindChop: enabled };
+  localStorage.setItem(RULES_STORAGE_KEY, JSON.stringify(state.rules));
   render();
 }
 
@@ -156,6 +184,11 @@ app.addEventListener("click", (e) => {
   if (!target) return;
   if (target.id === "next") next();
   else choose(target.dataset.action as Action);
+});
+
+app.addEventListener("change", (e) => {
+  const el = e.target as HTMLInputElement;
+  if (el.id === "blind-chop") setBlindChop(el.checked);
 });
 
 document.addEventListener("keydown", (e) => {

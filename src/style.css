@@ -47,9 +47,30 @@ h1 { font-size: 20px; margin: 0 0 8px; }
 .chips {
   position: absolute;
   transform: translate(-50%, -50%);
-  font-size: 13px; font-weight: 600; color: #f2c14e;
+  font-size: 15px; font-weight: 500; color: #f2c14e;
   pointer-events: none;
+  display: flex; align-items: center; gap: 4px;
 }
+
+/* ブラインドチョップ設定（BB=seat-5 の左下。左端を揃えて配置） */
+.chop-toggle {
+  position: absolute; left: 5%; top: 42%;
+  transform: translateY(-50%);
+  display: flex; align-items: center; gap: 4px;
+  font-size: 14px; color: rgba(255, 255, 255, 0.7);
+  white-space: nowrap;
+  cursor: pointer;
+}
+.chop-toggle input { margin: 0; cursor: pointer; }
+
+/* 数字の左に表示する赤いチップ */
+.chips::before {
+  content: "";
+  width: 10px; height: 10px; border-radius: 50%;
+  background: #d22;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.5);
+}
+
 /* ディーラーボタン（BTN席=seat-3 の左。席幅 116px の半分 + 余白 8px + ボタン半径 11px） */
 .dealer-button {
   position: absolute;
@@ -60,7 +81,6 @@ h1 { font-size: 20px; margin: 0 0 8px; }
   box-shadow: 0 1px 3px rgba(0, 0, 0, 0.5);
   pointer-events: none;
 }
-.chips .amount { font-size: 20px; font-weight: 700; margin-right: 1px; }
 .bet-0 { left: 50%; top: 26%; }
 .bet-1 { left: 70%; top: 35%; }
 .bet-2 { left: 70%; top: 65%; }
@@ -82,18 +102,24 @@ h1 { font-size: 20px; margin: 0 0 8px; }
 .suit-c { color: #1a8a3a; }
 .acting .card { width: 42px; height: 56px; font-size: 20px; }
 
-/* 操作 */
-.actions, .result { display: flex; gap: 12px; justify-content: center; align-items: center; flex-wrap: wrap; }
+/* アクションボタン */
+.actions, .result { display: flex; gap: 4px; justify-content: center; align-items: center; flex-wrap: wrap; }
 .btn {
   font: inherit; font-weight: 600; color: #fff;
-  border: 0; border-radius: 8px; padding: 12px 18px; cursor: pointer;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.45);
+  border: 0; border-radius: 3px; padding: 12px 18px; cursor: pointer;
   background: #3b4652;
+  transition: filter 0.15s;
 }
-.btn:hover { filter: brightness(1.15); }
-.btn-raise { background: #c2412d; }
-.btn-call { background: #2d7fc2; }
-.btn-check { background: #2d9c6b; }
-.btn-fold { background: #55606b; }
+/* 3つ並べて横幅いっぱい（gap 4px × 2 を差し引く）。上限 200px */
+.actions .btn { width: min(calc((100% - 8px) / 3), 200px); }
+.btn:hover { filter: brightness(1.12); }
+.btn:active { filter: brightness(0.9); }
+.btn-allin { background: #9d3535; }
+.btn-raise { background: #f55353; }
+.btn-call { background: #5bb966; }
+.btn-check { background: #5bb966; }
+.btn-fold { background: #3b809b; }
 kbd { margin-left: 8px; font-size: 11px; opacity: 0.7; font-family: inherit; }
 
 .hand-history {
@@ -152,6 +178,7 @@ kbd { margin-left: 8px; font-size: 11px; opacity: 0.7; font-family: inherit; }
   .seat-3 { left: 50%; top: 93%; }
   .seat-4 { left: 20%; top: 72%; }
   .seat-5 { left: 20%; top: 28%; }
+  .chop-toggle { top: 40%; }
   .bet-0 { left: 50%; top: 22%; }
   .bet-1 { left: 62%; top: 38%; }
   .bet-2 { left: 62%; top: 62%; }
@@ -164,5 +191,5 @@ kbd { margin-left: 8px; font-size: 11px; opacity: 0.7; font-family: inherit; }
   .acting .card { width: 34px; height: 46px; font-size: 16px; }
   /* 席幅 84px（カード 34*2 + gap 4 + padding 12）の半分 + 余白 6px + ボタン半径 11px */
   .dealer-button { left: calc(50% - 59px); top: calc(93% - 20px); }
-  .chips .amount { font-size: 16px; }
+  .chips { font-size: 13px; }
 }

@@ -99,7 +99,19 @@ export function legalActions(state: HandState): Action[] {
   });
 }
 
-export function applyAction(state: HandState, action: Action): HandState {
+export type Rules = {
+  /** ON の場合、SB までフォールドで回ったらハンド終了 */
+  readonly blindChop: boolean;
+};
+
+/** SB の手番で、それまでの全員がフォールドしている */
+function isFoldedToSb(state: HandState): boolean {
+  return state.toAct !== null
+    && state.seats[state.toAct]!.position === "SB"
+    && state.history.every((r) => r.action === "fold");
+}
+
+export function applyAction(state: HandState, action: Action, rules: Rules): HandState {
   const idx = state.toAct;
   if (idx === null) throw new Error("ラウンドは既に終了しています");
   if (!legalActions(state).includes(action)) {
@@ -127,7 +139,8 @@ export function applyAction(state: HandState, action: Action): HandState {
   });
 
   const next = { seats, currentBet, toAct: null, history: [...state.history, record] };
-  return { ...next, toAct: findNextToAct(next, idx) };
+  const result = { ...next, toAct: findNextToAct(next, idx) };
+  return rules.blindChop && isFoldedToSb(result) ? { ...result, toAct: null } : result;
 }
 
 function findNextToAct(state: HandState, from: number): number | null {
@@ -147,12 +160,12 @@ export function pot(state: HandState): number {
 }
 
 export function actionLabel(record: Pick<ActionRecord, "action" | "to" | "allIn">): string {
-  if (record.allIn) return `All-in ${record.to}bb`;
+  if (record.allIn) return `All-in ${record.to}`;
   switch (record.action) {
     case "raise":
-      return `Raise ${record.to}bb`;
+      return `Raise ${record.to}`;
     case "call":
-      return `Call ${record.to}bb`;
+      return `Call ${record.to}`;
     case "check":
       return "Check";
     case "fold":
@@ -160,10 +173,27 @@ export function actionLabel(record: Pick<ActionRecord, "action" | "to" | "allIn"
   }
 }
 
-/** 手番の席がそのアクションを選んだ場合の表示ラベル */
-export function previewLabel(state: HandState, action: Action): string {
+/** 手番の席がそのアクションを選んだ場合の結果（状態は変更しない） */
+export function previewAction(state: HandState, action: Action): ActionRecord {
   if (state.toAct === null) throw new Error("ラウンドは既に終了しています");
-  return actionLabel(resolve(state, state.seats[state.toAct]!, action));
+  return resolve(state, state.seats[state.toAct]!, action);
+}
+
+/** アクションボタンの表示ラベル。額は raise のみ、単位なしで表示する */
+export function previewLabel(state: HandState, action: Action): string {
+  const record = previewAction(state, action);
+  const amount = record.action === "raise" ? ` ${record.to}` : "";
+  if (record.allIn) return `All-in${amount}`;
+  switch (record.action) {
+    case "raise":
+      return `Raise${amount}`;
+    case "call":
+      return "Call";
+    case "check":
+      return "Check";
+    case "fold":
+      return "Fold";
+  }
 }
 
 function resolve(state: HandState, seat: Seat, action: Action): ActionRecord {
