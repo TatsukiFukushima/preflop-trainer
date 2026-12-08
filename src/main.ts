@@ -4,7 +4,10 @@ import { suitOf, rankOf, type Card } from "./cards";
 import { toHandClass } from "./hand";
 import { encodeActions, encodeHand, loadHandLogs, saveHandLogs, type HandLog } from "./handLog";
 import { isMenuOpen, mountHeader } from "./header";
+import { helpHtml } from "./help";
 import { allowsBlindChop, loadModeId, modeSelectHtml, parseModeId, saveModeId, type ModeId } from "./mode";
+import { loadRangeBook, strategyFor, type RangeBook } from "./range";
+import { rangeGridHtml } from "./rangeGrid";
 import {
   applyAction,
   initHand,
@@ -45,6 +48,9 @@ function loadLogsOrNull(mode: ModeId): HandLog[] | null {
 
 const initialMode = loadModeId();
 
+/** 選択中のモードのレンジ（非同期で読み込む） */
+type BookState = { status: "loading" } | { status: "ready"; book: RangeBook } | { status: "error" };
+
 const state: {
   hand: HandState;
   selected: number | null;
@@ -52,14 +58,42 @@ const state: {
   mode: ModeId;
   /** 選択中のモードの履歴 */
   logs: HandLog[] | null;
+  book: BookState;
+  rangeHand: string | null;
+  peeked: boolean;
 } = {
   hand: initHand(),
   /** モーダルで表示中の履歴のインデックス */
   selected: null,
+  /** レンジ表でクリックして選んだハンド。null ならその履歴のハンド */
+  rangeHand: null,
   rules: loadRules(),
   mode: initialMode,
   logs: loadLogsOrNull(initialMode),
+  book: { status: "loading" },
+  /** 現在のハンドで、プレイ中に回答（レンジ表）を見たか。見たハンドはログに保存しない */
+  peeked: false,
 };
+
+const PEEKED_HELP = "プレイ中に回答を見たハンドはログに保存できません";
+
+function loadBook(mode: ModeId): void {
+  state.book = { status: "loading" };
+  loadRangeBook(mode).then(
+    (book) => {
+      // 読み込み中にモードが切り替わっていたら捨てる
+      if (state.mode !== mode) return;
+      state.book = { status: "ready", book };
+      if (state.selected !== null) render();
+    },
+    (e: unknown) => {
+      if (state.mode !== mode) return;
+      console.error("レンジを読み込めませんでした", e);
+      state.book = { status: "error" };
+      if (state.selected !== null) render();
+    },
+  );
+}
 
 function recordHand(hand: HandState): void {
   if (state.logs === null) return;
@@ -88,8 +122,9 @@ const CARD_BACKS = `<span class="card back"></span><span class="card back"></spa
 /**
  * 現在のハンドのアクション履歴（手番の人は「??」）。
  * spot = そのアクションの直前までのアクション列（レンジのキーと同じ形式）
+ * taken = 選んだアクション（手番の人は null）
  */
-type HistoryItem = { position: Position; handClass: string; action: string; spot: string; current: boolean };
+type HistoryItem = { position: Position; handClass: string; action: string; spot: string; taken: Action | null; current: boolean };
 
 /** 履歴用の短い表記（ボタンの表記とは別） */
 function historyLabel(r: ActionRecord): string {
@@ -106,23 +141,48 @@ function historyLabel(r: ActionRecord): string {
 function actionLines(hand: HandState): HistoryItem[] {
   const handOf = (pos: Position) => toHandClass(hand.seats.find((s) => s.position === pos)!.cards);
   const spotOf = (i: number) => encodeActions(hand.history.slice(0, i));
-  const done = hand.history.map((r, i) => ({ position: r.position, handClass: handOf(r.position), action: historyLabel(r), spot: spotOf(i), current: false }));
+  const done = hand.history.map((r, i) => ({ position: r.position, handClass: handOf(r.position), action: historyLabel(r), spot: spotOf(i), taken: r.action, current: false }));
   if (hand.toAct === null) return done;
   const actor = hand.seats[hand.toAct]!;
-  return [...done, { position: actor.position, handClass: toHandClass(actor.cards), action: "??", spot: spotOf(hand.history.length), current: true }];
+  return [...done, { position: actor.position, handClass: toHandClass(actor.cards), action: "??", spot: spotOf(hand.history.length), taken: null, current: true }];
+}
+
+/** 正解とみなす最低の頻度 */
+const CORRECT_MIN_FREQ = 0.01;
+
+/**
+ * 選んだアクションが正解の頻度に 1% 以上含まれていれば ○、なければ ×。
+ * アクション未選択・レンジ読み込み前・レンジ未登録のスポットは "-"
+ */
+function evaluationOf(item: HistoryItem): "○" | "×" | "-" {
+  if (item.taken === null || state.book.status !== "ready") return "-";
+  const strategy = strategyFor(state.book.book, item.spot, item.handClass);
+  if (strategy === null) return "-";
+  return strategy[item.taken] >= CORRECT_MIN_FREQ ? "○" : "×";
+}
+
+const EVALUATION_CLASS = { "○": "eval-ok", "×": "eval-ng", "-": "eval-none" } as const;
+
+function rangeSectionHtml(item: HistoryItem): string {
+  switch (state.book.status) {
+    case "loading":
+      return `<p class="range-message">レンジを読み込み中…</p>`;
+    case "error":
+      return `<p class="range-message">レンジを読み込めませんでした</p>`;
+    case "ready":
+      return rangeGridHtml(state.book.book, item.spot, state.rangeHand ?? item.handClass);
+  }
 }
 
 function modalHtml(item: HistoryItem): string {
+  const evaluation = evaluationOf(item);
   return `
     <div class="modal-backdrop" data-close-modal>
-      <div class="modal" role="dialog" aria-modal="true">
+      <div class="modal modal-history" role="dialog" aria-modal="true" aria-labelledby="history-title">
         <button class="modal-close" data-close-modal aria-label="閉じる">×</button>
-        <dl>
-          <dt>ポジション</dt><dd>${item.position}</dd>
-          <dt>ハンド</dt><dd>${item.handClass}</dd>
-          <dt>アクション</dt><dd>${item.action}</dd>
-          <dt>それまでのアクション</dt><dd class="spot">${item.spot === "" ? "なし" : item.spot}</dd>
-        </dl>
+        <p id="history-title" class="history-title">${item.position} ${item.handClass} : ${item.action}</p>
+        <p class="history-label">評価 <span class="eval-mark ${EVALUATION_CLASS[evaluation]}">${evaluation}</span></p>
+        ${rangeSectionHtml(item)}
       </div>
     </div>`;
 }
@@ -155,11 +215,12 @@ function practiceHtml(): string {
     })
     .join("");
 
+  const resultButtons = state.peeked
+    ? `<button data-next="skip" class="btn btn-skip">保存せず次のハンド ${helpHtml(PEEKED_HELP)} <kbd>Space</kbd></button>`
+    : `<button data-next="skip" class="btn btn-skip">保存しない</button>
+       <button data-next="save" class="btn btn-save">保存して次のハンド <kbd>Space</kbd></button>`;
   const controls = done
-    ? `<div class="result">
-         <button data-next="skip" class="btn btn-skip">保存しない</button>
-         <button data-next="save" class="btn btn-save">保存して次のハンド <kbd>Space</kbd></button>
-       </div>`
+    ? `<div class="result">${resultButtons}</div>`
     : `<div class="actions">${[...legalActions(hand)]
         .reverse() // 表示は fold → check/call → raise の順
         .map(
@@ -214,30 +275,50 @@ function setMode(mode: ModeId): void {
   state.mode = mode;
   saveModeId(mode);
   state.logs = loadLogsOrNull(mode);
-  state.hand = initHand();
+  loadBook(mode);
+  dealNewHand();
   render();
 }
 
-/** 終了したハンドを（save なら保存して）次のハンドへ */
+function dealNewHand(): void {
+  state.hand = initHand();
+  state.peeked = false;
+}
+
+/** 終了したハンドを（save なら保存して）次のハンドへ。プレイ中に回答を見たハンドは保存しない */
 function next(save: boolean): void {
   if (state.hand.toAct !== null) return;
-  if (save) recordHand(state.hand);
-  state.hand = initHand();
+  if (save && !state.peeked) recordHand(state.hand);
+  dealNewHand();
   render();
 }
 
 function openModal(index: number): void {
+  // 手番の人（まだアクションしていない）の履歴を開いたら、回答を見たものとする
+  if (actionLines(state.hand)[index]?.current) state.peeked = true;
   state.selected = index;
+  state.rangeHand = null;
   render();
 }
 
 function closeModal(): void {
   state.selected = null;
+  state.rangeHand = null;
+  render();
+}
+
+/** レンジ表で頻度を表示するハンドを切り替える */
+function selectRangeHand(hand: string): void {
+  state.rangeHand = hand;
   render();
 }
 
 app.addEventListener("click", (e) => {
   const el = e.target as HTMLElement;
+  const rangeCell = el.closest<HTMLElement>("[data-range-hand]");
+  if (rangeCell) return selectRangeHand(rangeCell.dataset.rangeHand!);
+  // ボタン内のヘルプアイコンは説明を出すだけ（ボタンを押したことにしない）
+  if (el.closest(".help")) return;
   // モーダル内側のクリックでは閉じない（背景と×ボタンのみ）
   if (el.closest(".modal") && !el.closest(".modal-close")) return;
   if (el.closest("[data-close-modal]")) return closeModal();
@@ -276,9 +357,10 @@ document.addEventListener("keydown", (e) => {
   if (action && !done) choose(action);
   else if ((e.key === " " || e.key === "Enter") && done) {
     e.preventDefault();
-    next(true);
+    next(true); // 回答を見たハンドは next 側で保存せずに進む
   }
 });
 
 mountHeader(document.querySelector<HTMLElement>("#header")!, "practice");
+loadBook(state.mode);
 render();

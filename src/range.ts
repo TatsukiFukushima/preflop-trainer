@@ -3,33 +3,31 @@ import { LOG_VERSION, replayActions } from "./handLog";
 import type { ModeId } from "./mode";
 import { legalActions, type Action } from "./table";
 
+/** レンジに書くアクション。残りの頻度は fold（fold できないスポットでは check）になるため、それは書かない */
+export type RangeAction = Exclude<Action, "fold">;
+
 /**
  * レンジファイル（src/ranges/<モードID>.ts）の形式。
  * spots のキー = その人が動く直前までのアクション列（ハンド履歴の a と同じ形式。UTG の最初は ""）。
  * 値 = アクションごとのレンジ。"AA:1,KK:1,QQ:0.5" のように「ハンド:頻度」をカンマ区切りで書く。
- * 書いていないハンドは頻度 0。
- * 残り（1 - 全アクションの合計）は、fold（fold できないスポットでは check）のレンジが
- * 1ハンドも登録されていなければその頻度になり、1ハンドでも登録されていれば none になる
+ * 書いていないハンドは頻度 0
  */
 export type RangeBookSource = {
   /** 作ったときの LOG_VERSION。ルールが変わってレンジが合わなくなったことを検出する */
   readonly version: number;
-  readonly spots: Readonly<Record<string, Partial<Record<Action, string>>>>;
+  readonly spots: Readonly<Record<string, Partial<Record<RangeAction, string>>>>;
 };
 
 /** ハンド（"AA" / "AKs" / "AKo"）→ 頻度（0〜1） */
 export type Range = ReadonlyMap<string, number>;
 
-/**
- * 1つのスポットのアクションごとの頻度。合法でないアクションは 0。
- * none = どのアクションにも割り当てられていない頻度（fold のレンジが登録されているスポットでのみ発生）
- */
-export type Strategy = Readonly<Record<Action | "none", number>>;
+/** 1つのスポットのアクションごとの頻度。合法でないアクションは 0 */
+export type Strategy = Readonly<Record<Action, number>>;
 
 type Spot = {
-  readonly ranges: Partial<Record<Action, Range>>;
-  /** 残りの頻度が入る先 */
-  readonly rest: "fold" | "check" | "none";
+  readonly ranges: Partial<Record<RangeAction, Range>>;
+  /** 残りの頻度が入るアクション */
+  readonly rest: "fold" | "check";
 };
 
 /** 読み込み・検証済みのレンジ。キーはアクション列 */
@@ -66,14 +64,16 @@ export function parseRange(text: string): Range {
 /** 浮動小数の誤差（0.7 + 0.3 など）を許す */
 const EPSILON = 1e-9;
 
-function parseSpot(key: string, source: Partial<Record<Action, string>>): Spot {
+function parseSpot(key: string, source: Partial<Record<RangeAction, string>>): Spot {
   const hand = replayActions(key);
   if (hand.toAct === null) throw new Error("このアクション列の後に動く人がいません");
   const legal = legalActions(hand);
+  const rest = legal.includes("fold") ? "fold" : "check";
 
-  const ranges: Partial<Record<Action, Range>> = {};
-  for (const [action, text] of Object.entries(source) as [Action, string][]) {
+  const ranges: Partial<Record<RangeAction, Range>> = {};
+  for (const [action, text] of Object.entries(source) as [RangeAction, string][]) {
     if (!legal.includes(action)) throw new Error(`${action} は選択できません（選択できるのは ${legal.join(", ")}）`);
+    if (action === rest) throw new Error(`${action} は残りの頻度として自動で決まるため、書かないでください`);
     try {
       ranges[action] = parseRange(text);
     } catch (e) {
@@ -85,10 +85,6 @@ function parseSpot(key: string, source: Partial<Record<Action, string>>): Spot {
     const total = Object.values(ranges).reduce((sum, r) => sum + (r?.get(h) ?? 0), 0);
     if (total > 1 + EPSILON) throw new Error(`${h} の頻度の合計が 1 を超えています（${total}）`);
   }
-
-  // 残りの頻度の行き先。fold（できなければ check）のレンジが1ハンドでも登録されていれば none
-  const restAction = legal.includes("fold") ? "fold" : "check";
-  const rest = (ranges[restAction]?.size ?? 0) > 0 ? "none" : restAction;
   return { ranges, rest };
 }
 
@@ -112,10 +108,10 @@ export function parseRangeBook(source: RangeBookSource): RangeBook {
 export function strategyFor(book: RangeBook, spotKey: string, handClass: string): Strategy | null {
   const spot = book.get(spotKey);
   if (spot === undefined) return null;
-  const freq = (a: Action) => spot.ranges[a]?.get(handClass) ?? 0;
-  const strategy = { raise: freq("raise"), call: freq("call"), check: freq("check"), fold: freq("fold"), none: 0 };
+  const freq = (a: RangeAction) => spot.ranges[a]?.get(handClass) ?? 0;
+  const strategy = { raise: freq("raise"), call: freq("call"), check: freq("check"), fold: 0 };
   // 浮動小数の誤差（1 - 0.7 = 0.30000000000000004 など）を丸める
-  const rest = Math.max(0, Math.round((1 - strategy.raise - strategy.call - strategy.check - strategy.fold) * 1e6) / 1e6);
+  const rest = Math.max(0, Math.round((1 - strategy.raise - strategy.call - strategy.check) * 1e6) / 1e6);
   return { ...strategy, [spot.rest]: strategy[spot.rest] + rest };
 }
 
