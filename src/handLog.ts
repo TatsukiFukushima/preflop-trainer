@@ -25,8 +25,12 @@ const ACTION_CHAR: Record<Action, string> = { raise: "r", call: "c", check: "x",
 
 export function encodeHand(hand: HandState): HandLog {
   const c = hand.seats.map((s) => toHandClass(s.cards).padEnd(3, "o")).join("");
-  const a = hand.history.map((r) => ACTION_CHAR[r.action]).join("");
-  return { c, a, v: LOG_VERSION };
+  return { c, a: encodeActions(hand.history), v: LOG_VERSION };
+}
+
+/** アクションの履歴を "fffrfc" の形にする */
+export function encodeActions(history: readonly Pick<ActionRecord, "action">[]): string {
+  return history.map((r) => ACTION_CHAR[r.action]).join("");
 }
 
 const CHAR_ACTION: Record<string, Action> = { r: "raise", c: "call", x: "check", f: "fold" };
@@ -34,15 +38,27 @@ const CHAR_ACTION: Record<string, Action> = { r: "raise", c: "call", x: "check",
 /** 再現用の初期状態。手番の追跡にカードは使わないため、シャッフルせずに1回だけ作って使い回す */
 const REPLAY_START: HandState = initHand(createDeck());
 
-/** アクション列を再生し、誰が何をしたかの履歴に戻す（レイズ額もルールから再計算される） */
-export function decodeActions(a: string): readonly ActionRecord[] {
-  const final = [...a].reduce((hand, ch) => {
+/** アクション列を最初から再生した後の状態（カードはダミー）。不正な列なら例外 */
+export function replayActions(a: string): HandState {
+  return [...a].reduce((hand, ch) => {
     const action = CHAR_ACTION[ch];
     if (action === undefined) throw new Error(`アクション列に不正な文字があります: "${ch}"（${a}）`);
     // ブラインドチョップの有無はアクション列の長さで決まるため、再生時は常に OFF でよい
     return applyAction(hand, action, { blindChop: false });
   }, REPLAY_START);
-  return final.history;
+}
+
+/** アクション列を再生し、誰が何をしたかの履歴に戻す（レイズ額もルールから再計算される） */
+export function decodeActions(a: string): readonly ActionRecord[] {
+  return replayActions(a).history;
+}
+
+/** c を UTG から順のハンドに戻す。ペアの "o" は取り除く（"QQo" → "QQ"） */
+export function decodeHands(c: string): string[] {
+  return Array.from({ length: c.length / 3 }, (_, i) => {
+    const h = c.slice(i * 3, i * 3 + 3);
+    return h[0] === h[1] ? h.slice(0, 2) : h;
+  });
 }
 
 /** 旧キーの履歴を新キーへ移す。新キーに既にデータがあれば、上書きしないよう何もしない */

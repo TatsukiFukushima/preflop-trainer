@@ -133,6 +133,7 @@
 .modal dl { display: grid; grid-template-columns: auto 1fr; gap: 8px 16px; margin: 0; }
 .modal dt { color: var(--color-muted); font-size: 13px; }
 .modal dd { margin: 0; font-weight: 600; }
+.modal dd.spot { font-family: ui-monospace, Consolas, monospace; letter-spacing: 0.05em; }
 
 /* スマホ幅 */
 @media (max-width: 480px) {

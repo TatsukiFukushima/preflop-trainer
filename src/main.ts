@@ -2,7 +2,7 @@ import "./styles/base.css";
 import "./styles/practice.css";
 import { suitOf, rankOf, type Card } from "./cards";
 import { toHandClass } from "./hand";
-import { encodeHand, loadHandLogs, saveHandLogs, type HandLog } from "./handLog";
+import { encodeActions, encodeHand, loadHandLogs, saveHandLogs, type HandLog } from "./handLog";
 import { isMenuOpen, mountHeader } from "./header";
 import { allowsBlindChop, loadModeId, modeSelectHtml, parseModeId, saveModeId, type ModeId } from "./mode";
 import {
@@ -85,8 +85,11 @@ function cardHtml(card: Card): string {
 
 const CARD_BACKS = `<span class="card back"></span><span class="card back"></span>`;
 
-/** 現在のハンドのアクション履歴（手番の人は「??」） */
-type HistoryItem = { position: Position; handClass: string; action: string; current: boolean };
+/**
+ * 現在のハンドのアクション履歴（手番の人は「??」）。
+ * spot = そのアクションの直前までのアクション列（レンジのキーと同じ形式）
+ */
+type HistoryItem = { position: Position; handClass: string; action: string; spot: string; current: boolean };
 
 /** 履歴用の短い表記（ボタンの表記とは別） */
 function historyLabel(r: ActionRecord): string {
@@ -102,10 +105,11 @@ function historyLabel(r: ActionRecord): string {
 
 function actionLines(hand: HandState): HistoryItem[] {
   const handOf = (pos: Position) => toHandClass(hand.seats.find((s) => s.position === pos)!.cards);
-  const done = hand.history.map((r) => ({ position: r.position, handClass: handOf(r.position), action: historyLabel(r), current: false }));
+  const spotOf = (i: number) => encodeActions(hand.history.slice(0, i));
+  const done = hand.history.map((r, i) => ({ position: r.position, handClass: handOf(r.position), action: historyLabel(r), spot: spotOf(i), current: false }));
   if (hand.toAct === null) return done;
   const actor = hand.seats[hand.toAct]!;
-  return [...done, { position: actor.position, handClass: toHandClass(actor.cards), action: "??", current: true }];
+  return [...done, { position: actor.position, handClass: toHandClass(actor.cards), action: "??", spot: spotOf(hand.history.length), current: true }];
 }
 
 function modalHtml(item: HistoryItem): string {
@@ -117,6 +121,7 @@ function modalHtml(item: HistoryItem): string {
           <dt>ポジション</dt><dd>${item.position}</dd>
           <dt>ハンド</dt><dd>${item.handClass}</dd>
           <dt>アクション</dt><dd>${item.action}</dd>
+          <dt>それまでのアクション</dt><dd class="spot">${item.spot === "" ? "なし" : item.spot}</dd>
         </dl>
       </div>
     </div>`;
