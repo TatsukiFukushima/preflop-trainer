@@ -2,6 +2,7 @@
 .analyze h2 { font-size: 18px; margin: 8px 0 12px; }
 .analyze p { margin: 0; }
 .analyze .reset-logs { margin-top: 24px; }
+.analyze-mode { margin-bottom: 12px; }
 
 /* スマホ幅：左端をヘッダーのタイトル（padding 16px）に揃える */
 @media (max-width: 480px) {
@@ -21,28 +22,4 @@
 .stats-table thead th { color: var(--color-muted); font-weight: 600; font-size: 12px; white-space: nowrap; }
 .stats-table th[scope="row"] { text-align: left; }
 .stats-table td { text-align: right; }
-/* ヘルプアイコンとツールチップ（ホバー・フォーカスで表示） */
-.help {
-  position: relative;
-  display: inline-flex; vertical-align: -2px;
-  color: var(--color-muted);
-}
-.help:hover, .help:focus-visible { color: var(--color-text); outline: none; }
-.tooltip {
-  /*
-   * 中央揃えだとスマホ幅で左端からはみ出すため、アイコンの左を基準に右へ広げる。
-   * 横スクロール領域の上端で切れないよう下に出し、スクロール幅を広げないよう折り返す
-   */
-  position: absolute; top: calc(100% + 6px); left: -12px;
-  width: max-content; max-width: 220px;
-  padding: 6px 10px; border-radius: 6px;
-  background: #2a3036; color: var(--color-text);
-  font-size: 12px; font-weight: 400; white-space: normal; text-align: left;
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.4);
-  pointer-events: none;
-  opacity: 0; visibility: hidden;
-  transition: opacity 0.15s;
-  z-index: 5;
-}
-.help:hover .tooltip, .help:focus-visible .tooltip { opacity: 1; visibility: visible; }
 .stats-table tr.total th, .stats-table tr.total td { font-weight: 700; border-bottom-color: #3a424a; }

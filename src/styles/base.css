@@ -33,6 +33,45 @@ main { max-width: 720px; margin: 0 auto; padding: 8px 16px 48px; }
 .btn-danger { background: var(--color-danger); }
 kbd { margin-left: 8px; font-size: 11px; opacity: 0.7; font-family: inherit; }
 
+/* ヘルプアイコンとツールチップ（ホバー・フォーカスで表示） */
+.help {
+  position: relative;
+  display: inline-flex; vertical-align: -2px;
+  color: var(--color-muted);
+}
+.help:hover, .help:focus-visible { color: var(--color-text); outline: none; }
+.tooltip {
+  /*
+   * 中央揃えだとスマホ幅で左端からはみ出すため、アイコンの左を基準に右へ広げる。
+   * 横スクロール領域の上端で切れないよう下に出し、スクロール幅を広げないよう折り返す
+   */
+  position: absolute; top: calc(100% + 6px); left: -12px;
+  width: max-content; max-width: 220px;
+  padding: 6px 10px; border-radius: 6px;
+  background: #2a3036; color: var(--color-text);
+  font-size: 12px; font-weight: 400; white-space: normal; text-align: left;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.4);
+  pointer-events: none;
+  opacity: 0; visibility: hidden;
+  transition: opacity 0.15s;
+  z-index: 5;
+}
+.help:hover .tooltip, .help:focus-visible .tooltip { opacity: 1; visibility: visible; }
+
+/* モード選択（プルダウン + ヘルプアイコン） */
+.mode-picker { display: flex; align-items: center; gap: 6px; }
+/* 詳細はアイコンの真下に中央揃えで出す（左右どちらに寄せても、置き場所によってははみ出すため） */
+.mode-picker .tooltip { left: 50%; transform: translateX(-50%); }
+.mode-select {
+  font: inherit; font-size: 13px; color: var(--color-text);
+  padding: 6px 8px; border-radius: 6px;
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  background: rgba(0, 0, 0, 0.45);
+  text-overflow: ellipsis;
+  cursor: pointer;
+}
+.mode-select option { background: #1f252b; color: var(--color-text); }
+
 /* モーダル */
 .modal-backdrop {
   position: fixed; inset: 0;

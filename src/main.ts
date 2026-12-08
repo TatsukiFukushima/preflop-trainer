@@ -4,6 +4,7 @@ import { suitOf, rankOf, type Card } from "./cards";
 import { toHandClass } from "./hand";
 import { encodeHand, loadHandLogs, saveHandLogs, type HandLog } from "./handLog";
 import { isMenuOpen, mountHeader } from "./header";
+import { allowsBlindChop, loadModeId, modeSelectHtml, parseModeId, saveModeId, type ModeId } from "./mode";
 import {
   applyAction,
   initHand,
@@ -33,33 +34,38 @@ function loadRules(): Rules {
 }
 
 /** 読み込みに失敗した場合は null（既存データを上書きしないよう保存も止める） */
-function loadLogsOrNull(): HandLog[] | null {
+function loadLogsOrNull(mode: ModeId): HandLog[] | null {
   try {
-    return loadHandLogs();
+    return loadHandLogs(mode);
   } catch (e) {
-    console.error("ハンド履歴を読み込めなかったため、このセッションでは履歴を保存しません", e);
+    console.error("ハンド履歴を読み込めなかったため、このモードでは履歴を保存しません", e);
     return null;
   }
 }
+
+const initialMode = loadModeId();
 
 const state: {
   hand: HandState;
   selected: number | null;
   rules: Rules;
+  mode: ModeId;
+  /** 選択中のモードの履歴 */
   logs: HandLog[] | null;
 } = {
   hand: initHand(),
   /** モーダルで表示中の履歴のインデックス */
   selected: null,
   rules: loadRules(),
-  logs: loadLogsOrNull(),
+  mode: initialMode,
+  logs: loadLogsOrNull(initialMode),
 };
 
 function recordHand(hand: HandState): void {
   if (state.logs === null) return;
   const logs = [...state.logs, encodeHand(hand)];
   try {
-    saveHandLogs(logs);
+    saveHandLogs(state.mode, logs);
     state.logs = logs;
   } catch (e) {
     console.error(e);
@@ -166,11 +172,13 @@ function practiceHtml(): string {
     <main>
       ${lineHtml}
       <div class="table">
-        <div class="table-info">no ante / no rake</div>
-        <label class="chop-toggle">
-          <input type="checkbox" id="blind-chop"${state.rules.blindChop ? " checked" : ""} />
-          Blind chop
-        </label>
+        ${modeSelectHtml(state.mode, "table-mode")}
+        ${allowsBlindChop(state.mode)
+          ? `<label class="chop-toggle">
+              <input type="checkbox" id="blind-chop"${state.rules.blindChop ? " checked" : ""} />
+              Blind chop
+            </label>`
+          : ""}
         ${seatsHtml}
         <div class="dealer-button"></div>
       </div>
@@ -181,13 +189,27 @@ function practiceHtml(): string {
 
 function choose(action: Action): void {
   if (!legalActions(state.hand).includes(action)) return;
-  state.hand = applyAction(state.hand, action, state.rules);
+  state.hand = applyAction(state.hand, action, effectiveRules());
   render();
+}
+
+/** 選択中のモードで実際に使うルール（チョップ不可のモードでは、保存済みの設定は残したまま OFF にする） */
+function effectiveRules(): Rules {
+  return allowsBlindChop(state.mode) ? state.rules : { ...state.rules, blindChop: false };
 }
 
 function setBlindChop(enabled: boolean): void {
   state.rules = { ...state.rules, blindChop: enabled };
   localStorage.setItem(RULES_STORAGE_KEY, JSON.stringify(state.rules));
+  render();
+}
+
+/** モードを切り替え、そのモードの履歴を読み込んで新しいハンドを配る（途中のハンドは保存しない） */
+function setMode(mode: ModeId): void {
+  state.mode = mode;
+  saveModeId(mode);
+  state.logs = loadLogsOrNull(mode);
+  state.hand = initHand();
   render();
 }
 
@@ -227,10 +249,16 @@ app.addEventListener("click", (e) => {
 app.addEventListener("change", (e) => {
   const el = e.target as HTMLInputElement;
   if (el.id === "blind-chop") setBlindChop(el.checked);
+  if (el.id === "mode-select") {
+    const mode = parseModeId(el.value);
+    if (mode !== null) setMode(mode);
+  }
 });
 
 document.addEventListener("keydown", (e) => {
   if (e.repeat) return;
+  // プルダウン操作中（矢印キーや文字キーでの選択）はショートカット無効
+  if (e.target instanceof HTMLSelectElement) return;
   // メニュー表示中はショートカット無効（Esc で閉じる処理はヘッダー側）
   if (isMenuOpen()) return;
   // モーダル表示中は Esc で閉じるのみ（アクションのショートカットは無効）

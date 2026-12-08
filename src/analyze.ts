@@ -1,15 +1,16 @@
 import "./styles/base.css";
 import "./styles/analyze.css";
-import { CircleQuestionMark, createElement } from "lucide";
 import { clearHandLogs, loadHandLogs, type HandLog } from "./handLog";
 import { isMenuOpen, mountHeader } from "./header";
+import { helpHtml } from "./help";
+import { loadModeId, modeSelectHtml, parseModeId, saveModeId, type ModeId } from "./mode";
 import { computeStats, type Counts, type Stats } from "./stats";
 import { POSITIONS } from "./table";
 
 /** 読み込みに失敗した場合は null */
-function loadLogsOrNull(): HandLog[] | null {
+function loadLogsOrNull(mode: ModeId): HandLog[] | null {
   try {
-    return loadHandLogs();
+    return loadHandLogs(mode);
   } catch (e) {
     console.error("ハンド履歴を読み込めませんでした", e);
     return null;
@@ -29,13 +30,7 @@ function statsOrNull(logs: readonly HandLog[] | null): Stats | null {
 
 const percent = (n: number, of: number): string => (of === 0 ? "-" : `${((n / of) * 100).toFixed(1)}%`);
 
-const HELP_ICON = createElement(CircleQuestionMark, { width: 14, height: 14, "aria-hidden": "true" }).outerHTML;
 const HANDS_HELP = "ブラインドチョップのハンドは、SB・BB の Hands に含まれません";
-
-/** ホバー（またはフォーカス）で説明を出すヘルプアイコン */
-function helpHtml(text: string): string {
-  return `<span class="help" tabindex="0" aria-label="${text}">${HELP_ICON}<span class="tooltip" role="tooltip">${text}</span></span>`;
-}
 
 /** 1行目に Total（Hands は各ポジションの合計）、続けてポジション別。計算できない場合は "-" */
 function statsHtml(stats: Stats | null): string {
@@ -55,9 +50,11 @@ function statsHtml(stats: Stats | null): string {
     </div>`;
 }
 
-const initialLogs = loadLogsOrNull();
+const initialMode = loadModeId();
+const initialLogs = loadLogsOrNull(initialMode);
 // 計算は重いので、モーダル開閉などの再描画のたびではなく、ログが変わったときだけ行う
-const state: { logs: HandLog[] | null; stats: Stats | null; confirmingReset: boolean } = {
+const state: { mode: ModeId; logs: HandLog[] | null; stats: Stats | null; confirmingReset: boolean } = {
+  mode: initialMode,
   logs: initialLogs,
   stats: statsOrNull(initialLogs),
   confirmingReset: false,
@@ -84,6 +81,7 @@ function render(): void {
   app.innerHTML = `
     <main class="analyze">
       <h2>Stats</h2>
+      ${modeSelectHtml(state.mode, "analyze-mode")}
       ${statsHtml(state.stats)}
       <button class="btn btn-danger reset-logs" data-open-reset>ハンドログをリセット</button>
     </main>
@@ -96,11 +94,26 @@ function setConfirming(confirming: boolean): void {
 }
 
 function resetLogs(): void {
-  clearHandLogs();
+  clearHandLogs(state.mode);
   state.logs = [];
   state.stats = statsOrNull([]);
   setConfirming(false);
 }
+
+function setMode(mode: ModeId): void {
+  state.mode = mode;
+  saveModeId(mode);
+  state.logs = loadLogsOrNull(mode);
+  state.stats = statsOrNull(state.logs);
+  render();
+}
+
+app.addEventListener("change", (e) => {
+  const el = e.target as HTMLSelectElement;
+  if (el.id !== "mode-select") return;
+  const mode = parseModeId(el.value);
+  if (mode !== null) setMode(mode);
+});
 
 app.addEventListener("click", (e) => {
   const el = e.target as HTMLElement;

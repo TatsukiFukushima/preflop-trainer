@@ -17,14 +17,16 @@
   background: rgba(0, 0, 0, 0.45);
   min-width: 96px;
 }
-/* 卓中央のゲーム情報 */
-.table-info {
+/* 卓中央のモード選択 */
+.table-mode {
   position: absolute; left: 50%; top: 50%;
   transform: translate(-50%, -50%);
-  font-size: 14px; color: rgba(255, 255, 255, 0.55);
-  white-space: nowrap;
-  pointer-events: none;
 }
+/* 卓の上ではアイコンが黒い背景に乗らないため、少し明るくする */
+.table-mode .help { color: rgba(255, 255, 255, 0.6); }
+.table-mode .help:hover, .table-mode .help:focus-visible { color: #fff; }
+/* アイコンは卓の中央より右にあるため、スマホ幅で右端からはみ出さないよう左へ広げる */
+.table-mode .tooltip { left: auto; right: -12px; transform: none; }
 .seat.acting { outline: 2px solid var(--color-accent); }
 .seat.folded { opacity: 0.4; }
 .pos { font-size: 15px; font-weight: 700; }
