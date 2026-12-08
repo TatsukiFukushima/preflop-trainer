@@ -41,16 +41,18 @@ function helpHtml(text: string): string {
 function statsHtml(stats: Stats | null): string {
   const row = (label: string, c: Counts | null, cls = "") =>
     c === null
-      ? `<tr${cls}><th scope="row">${label}</th><td>-</td><td>-</td><td>-</td></tr>`
-      : `<tr${cls}><th scope="row">${label}</th><td>${c.opportunities}</td><td>${percent(c.vpip, c.opportunities)}</td><td>${percent(c.pfr, c.opportunities)}</td></tr>`;
+      ? `<tr${cls}><th scope="row">${label}</th><td>-</td><td>-</td><td>-</td><td>-</td><td>-</td><td>-</td><td>-</td></tr>`
+      : `<tr${cls}><th scope="row">${label}</th><td>${c.opportunities}</td><td>${percent(c.vpip, c.opportunities)}</td><td>${percent(c.rfi, c.rfiOpportunities)}</td><td>${percent(c.coldCall, c.coldCallOpportunities)}</td><td>${percent(c.threeBet, c.threeBetOpportunities)}</td><td>${percent(c.foldToThreeBet, c.foldToThreeBetOpportunities)}</td><td>${percent(c.fourBet, c.fourBetOpportunities)}</td></tr>`;
   return `
+    <div class="stats-scroll">
     <table class="stats-table">
-      <thead><tr><th scope="col">Pos</th><th scope="col">Hands ${helpHtml(HANDS_HELP)}</th><th scope="col">VPIP</th><th scope="col">PFR</th></tr></thead>
+      <thead><tr><th scope="col">Pos</th><th scope="col">Hands ${helpHtml(HANDS_HELP)}</th><th scope="col">VPIP</th><th scope="col">RFI</th><th scope="col">CC</th><th scope="col">3Bet</th><th scope="col">F3B</th><th scope="col">4Bet</th></tr></thead>
       <tbody>
         ${row("Total", stats?.total ?? null, ' class="total"')}
         ${POSITIONS.map((p) => row(p, stats?.byPosition[p] ?? null)).join("")}
       </tbody>
-    </table>`;
+    </table>
+    </div>`;
 }
 
 const initialLogs = loadLogsOrNull();

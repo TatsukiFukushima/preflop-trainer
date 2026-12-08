@@ -8,10 +8,17 @@
   main.analyze { padding-left: 16px; }
 }
 
-/* ポジション別スタッツ */
+/* ポジション別スタッツ。画面に収まらない場合は表だけ横スクロールし、Pos 列は固定する */
+/* スクロールバーは表示しない（スクロール自体は可能） */
+.stats-scroll { overflow-x: auto; scrollbar-width: none; }
+/* 外枠はスクロール領域に付ける（表に付けると右端の枠がスクロールしないと見えないため） */
+.stats-scroll { width: fit-content; max-width: 100%; border: 1px solid #2a3036; border-radius: 6px; }
+.stats-table tbody tr:last-child th, .stats-table tbody tr:last-child td { border-bottom: none; }
+.stats-scroll::-webkit-scrollbar { display: none; }
+.stats-table th:first-child { position: sticky; left: 0; z-index: 1; background: #242b31; }
 .stats-table { border-collapse: collapse; font-size: 14px; font-variant-numeric: tabular-nums; }
 .stats-table th, .stats-table td { padding: 6px 12px; border-bottom: 1px solid #2a3036; }
-.stats-table thead th { color: var(--color-muted); font-weight: 600; font-size: 12px; }
+.stats-table thead th { color: var(--color-muted); font-weight: 600; font-size: 12px; white-space: nowrap; }
 .stats-table th[scope="row"] { text-align: left; }
 .stats-table td { text-align: right; }
 /* ヘルプアイコンとツールチップ（ホバー・フォーカスで表示） */
@@ -22,11 +29,15 @@
 }
 .help:hover, .help:focus-visible { color: var(--color-text); outline: none; }
 .tooltip {
-  /* 中央揃えだとスマホ幅で左端からはみ出すため、アイコンの左を基準に右へ広げる */
-  position: absolute; bottom: calc(100% + 6px); left: -12px;
+  /*
+   * 中央揃えだとスマホ幅で左端からはみ出すため、アイコンの左を基準に右へ広げる。
+   * 横スクロール領域の上端で切れないよう下に出し、スクロール幅を広げないよう折り返す
+   */
+  position: absolute; top: calc(100% + 6px); left: -12px;
+  width: max-content; max-width: 220px;
   padding: 6px 10px; border-radius: 6px;
   background: #2a3036; color: var(--color-text);
-  font-size: 12px; font-weight: 400; white-space: nowrap;
+  font-size: 12px; font-weight: 400; white-space: normal; text-align: left;
   box-shadow: 0 4px 12px rgba(0, 0, 0, 0.4);
   pointer-events: none;
   opacity: 0; visibility: hidden;
