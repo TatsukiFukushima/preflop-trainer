@@ -4,8 +4,43 @@
   background: #14181c;
 }
 body { margin: 0; }
-main { max-width: 720px; margin: 0 auto; padding: 24px 16px 48px; }
-h1 { font-size: 20px; margin: 0 0 8px; }
+main { max-width: 720px; margin: 0 auto; padding: 8px 16px 48px; }
+
+/* ヘッダー */
+.site-header { background: #1b2026; border-bottom: 1px solid #2a3036; }
+.site-header-inner {
+  position: relative;
+  max-width: 720px; margin: 0 auto; padding: 0 16px;
+  height: 48px;
+  display: flex; align-items: center; justify-content: space-between;
+}
+.site-title { font-size: 18px; margin: 0; }
+.nav-inline { display: flex; gap: 20px; }
+.nav-link {
+  padding: 4px 0; color: #8a949e; text-decoration: none; font-size: 14px;
+  border-bottom: 2px solid transparent;
+}
+.nav-link:hover { color: #e8ecef; }
+.nav-link[aria-current="page"] { color: #e8ecef; border-bottom-color: #f2c14e; }
+/* ハンバーガーとメニューは 480px 以下のみ表示 */
+.menu-toggle {
+  display: none; gap: 4px; place-content: center;
+  width: 40px; height: 40px; margin-right: -8px;
+  border: 0; border-radius: 6px; background: none; cursor: pointer;
+}
+.menu-toggle:hover { background: rgba(255, 255, 255, 0.08); }
+.menu-toggle span { display: block; width: 20px; height: 2px; border-radius: 1px; background: #e8ecef; }
+.menu {
+  display: none;
+  position: absolute; top: 44px; right: 8px;
+  min-width: 160px; margin: 0; padding: 6px 0; list-style: none;
+  border-radius: 8px; background: #252c33;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.5);
+  z-index: 20;
+}
+.menu a { display: block; padding: 10px 16px; color: inherit; text-decoration: none; }
+.menu a:hover { background: rgba(255, 255, 255, 0.08); }
+.menu a[aria-current="page"] { color: #f2c14e; }
 
 /* 卓 */
 .table {
@@ -167,11 +202,16 @@ kbd { margin-left: 8px; font-size: 11px; opacity: 0.7; font-family: inherit; }
 
 /* スマホ幅 */
 @media (max-width: 480px) {
-  main { padding: 16px 8px 32px; }
-  h1 { display: none; }
+  main { padding: 5px 8px 32px; }
   .btn kbd { display: none; }
+  .nav-inline { display: none; }
+  /* ヘッダーの高さはハンバーガーボタン（40px）に合わせる */
+  .site-header-inner { height: 40px; }
+  .menu-toggle { display: grid; }
+  .menu { display: block; top: 38px; }
   /* 縦長の卓。999px は短辺の半分に丸められ、角の丸い縦長の形になる */
-  .table { height: 440px; border-radius: 999px; border-width: 6px; }
+  .table { height: 440px; border-radius: 999px; border-width: 6px; margin-bottom: 8px; }
+  .hand-history { margin-bottom: 5px; }
   .seat-0 { left: 50%; top: 7%; }
   .seat-1 { left: 80%; top: 28%; }
   .seat-2 { left: 80%; top: 72%; }

@@ -28,12 +28,44 @@ function loadRules(): Rules {
   }
 }
 
-const state: { hand: HandState; selected: number | null; rules: Rules } = {
+const state: { hand: HandState; selected: number | null; rules: Rules; menuOpen: boolean } = {
   hand: initHand(),
   /** モーダルで表示中の履歴のインデックス */
   selected: null,
   rules: loadRules(),
+  menuOpen: false,
 };
+
+const MENU_ITEMS = [
+  { label: "Practice", href: "#/practice" },
+  { label: "Analyze", href: "#/analyze" },
+] as const;
+
+/** 現在表示中のメニュー項目の href（ハッシュなしは Practice 扱い） */
+function currentHref(): string {
+  return MENU_ITEMS.some((m) => m.href === location.hash) ? location.hash : MENU_ITEMS[0].href;
+}
+
+/** PC はヘッダーに直接並べ、480px 以下はハンバーガーメニューにする（切り替えは CSS） */
+function headerHtml(menuOpen: boolean): string {
+  const current = currentHref();
+  const link = (m: (typeof MENU_ITEMS)[number], cls: string) =>
+    `<a class="${cls}" href="${m.href}"${m.href === current ? ' aria-current="page"' : ""}>${m.label}</a>`;
+  const menu = menuOpen
+    ? `<ul class="menu" id="site-menu">${MENU_ITEMS.map((m) => `<li>${link(m, "menu-link")}</li>`).join("")}</ul>`
+    : "";
+  return `
+    <header class="site-header">
+      <div class="site-header-inner">
+        <h1 class="site-title">Preflop Trainer</h1>
+        <nav class="nav-inline">${MENU_ITEMS.map((m) => link(m, "nav-link")).join("")}</nav>
+        <button id="menu-toggle" class="menu-toggle" aria-label="メニュー" aria-expanded="${menuOpen}" aria-controls="site-menu">
+          <span></span><span></span><span></span>
+        </button>
+        ${menu}
+      </div>
+    </header>`;
+}
 
 const SUIT_SYMBOL = { s: "♠", h: "♥", d: "♦", c: "♣" } as const;
 const KEY_TO_ACTION: Record<string, Action> = { r: "raise", c: "call", x: "check", f: "fold" };
@@ -121,8 +153,8 @@ function render(): void {
     .join("")}</ol>`;
 
   app.innerHTML = `
+    ${headerHtml(state.menuOpen)}
     <main>
-      <h1>Preflop Trainer</h1>
       ${lineHtml}
       <div class="table">
         <div class="table-info">no ante / no rake</div>
@@ -171,8 +203,20 @@ function closeModal(): void {
   render();
 }
 
+function setMenuOpen(open: boolean): void {
+  state.menuOpen = open;
+  render();
+}
+
 app.addEventListener("click", (e) => {
   const el = e.target as HTMLElement;
+  if (el.closest("#menu-toggle")) return setMenuOpen(!state.menuOpen);
+  // メニュー表示中は、項目の選択・メニュー外のクリックのどちらでも閉じるだけ
+  if (state.menuOpen) {
+    if (!el.closest(".menu a") && el.closest(".menu")) return;
+    return setMenuOpen(false);
+  }
+
   // モーダル内側のクリックでは閉じない（背景と×ボタンのみ）
   if (el.closest(".modal") && !el.closest(".modal-close")) return;
   if (el.closest("[data-close-modal]")) return closeModal();
@@ -191,8 +235,16 @@ app.addEventListener("change", (e) => {
   if (el.id === "blind-chop") setBlindChop(el.checked);
 });
 
+// メニューの現在地表示を更新
+window.addEventListener("hashchange", render);
+
 document.addEventListener("keydown", (e) => {
   if (e.repeat) return;
+  // メニュー表示中は Esc で閉じるのみ
+  if (state.menuOpen) {
+    if (e.key === "Escape") setMenuOpen(false);
+    return;
+  }
   // モーダル表示中は Esc で閉じるのみ（アクションのショートカットは無効）
   if (state.selected !== null) {
     if (e.key === "Escape") closeModal();
