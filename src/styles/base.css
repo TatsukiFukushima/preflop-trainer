@@ -1,0 +1,62 @@
+/* 全ページ共通：色・レイアウト・ボタン・モーダル */
+:root {
+  --color-text: #e8ecef;
+  --color-muted: #8a949e;
+  --color-bg: #14181c;
+  /** 手番・現在地などの強調色 */
+  --color-accent: #f2c14e;
+  --color-allin: #9d3535;
+  --color-raise: #f55353;
+  --color-call: #5bb966;
+  --color-fold: #3b809b;
+  --color-neutral: #55606b;
+  --color-danger: #9d3535;
+
+  font-family: system-ui, -apple-system, "Hiragino Sans", sans-serif;
+  color: var(--color-text);
+  background: var(--color-bg);
+}
+body { margin: 0; }
+main { max-width: 720px; margin: 0 auto; padding: 8px 16px 48px; }
+
+/* ボタン */
+.btn {
+  font: inherit; font-weight: 600; color: #fff;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.45);
+  border: 0; border-radius: 3px; padding: 12px 18px; cursor: pointer;
+  background: #3b4652;
+  transition: filter 0.15s;
+}
+.btn:hover { filter: brightness(1.12); }
+.btn:active { filter: brightness(0.9); }
+.btn-skip { background: var(--color-neutral); }
+.btn-danger { background: var(--color-danger); }
+kbd { margin-left: 8px; font-size: 11px; opacity: 0.7; font-family: inherit; }
+
+/* モーダル */
+.modal-backdrop {
+  position: fixed; inset: 0;
+  display: grid; place-items: center;
+  background: rgba(0, 0, 0, 0.6);
+  z-index: 10;
+}
+.modal {
+  position: relative;
+  min-width: 260px; padding: 24px 28px;
+  border-radius: 10px;
+  background: #1f252b;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.5);
+}
+.modal-close {
+  position: absolute; top: 8px; right: 10px;
+  border: 0; background: none; color: var(--color-muted);
+  font-size: 20px; cursor: pointer;
+}
+.modal-message { margin: 0 0 20px; line-height: 1.6; }
+.modal-actions { display: flex; gap: 8px; justify-content: flex-end; }
+
+/* スマホ幅 */
+@media (max-width: 480px) {
+  main { padding: 5px 8px 32px; }
+  .btn kbd { display: none; }
+}

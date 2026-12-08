@@ -1,5 +1,9 @@
+import "./styles/base.css";
+import "./styles/practice.css";
 import { suitOf, rankOf, type Card } from "./cards";
 import { toHandClass } from "./hand";
+import { encodeHand, loadHandLogs, saveHandLogs, type HandLog } from "./handLog";
+import { isMenuOpen, mountHeader } from "./header";
 import {
   applyAction,
   initHand,
@@ -28,43 +32,38 @@ function loadRules(): Rules {
   }
 }
 
-const state: { hand: HandState; selected: number | null; rules: Rules; menuOpen: boolean } = {
+/** 読み込みに失敗した場合は null（既存データを上書きしないよう保存も止める） */
+function loadLogsOrNull(): HandLog[] | null {
+  try {
+    return loadHandLogs();
+  } catch (e) {
+    console.error("ハンド履歴を読み込めなかったため、このセッションでは履歴を保存しません", e);
+    return null;
+  }
+}
+
+const state: {
+  hand: HandState;
+  selected: number | null;
+  rules: Rules;
+  logs: HandLog[] | null;
+} = {
   hand: initHand(),
   /** モーダルで表示中の履歴のインデックス */
   selected: null,
   rules: loadRules(),
-  menuOpen: false,
+  logs: loadLogsOrNull(),
 };
 
-const MENU_ITEMS = [
-  { label: "Practice", href: "#/practice" },
-  { label: "Analyze", href: "#/analyze" },
-] as const;
-
-/** 現在表示中のメニュー項目の href（ハッシュなしは Practice 扱い） */
-function currentHref(): string {
-  return MENU_ITEMS.some((m) => m.href === location.hash) ? location.hash : MENU_ITEMS[0].href;
-}
-
-/** PC はヘッダーに直接並べ、480px 以下はハンバーガーメニューにする（切り替えは CSS） */
-function headerHtml(menuOpen: boolean): string {
-  const current = currentHref();
-  const link = (m: (typeof MENU_ITEMS)[number], cls: string) =>
-    `<a class="${cls}" href="${m.href}"${m.href === current ? ' aria-current="page"' : ""}>${m.label}</a>`;
-  const menu = menuOpen
-    ? `<ul class="menu" id="site-menu">${MENU_ITEMS.map((m) => `<li>${link(m, "menu-link")}</li>`).join("")}</ul>`
-    : "";
-  return `
-    <header class="site-header">
-      <div class="site-header-inner">
-        <h1 class="site-title">Preflop Trainer</h1>
-        <nav class="nav-inline">${MENU_ITEMS.map((m) => link(m, "nav-link")).join("")}</nav>
-        <button id="menu-toggle" class="menu-toggle" aria-label="メニュー" aria-expanded="${menuOpen}" aria-controls="site-menu">
-          <span></span><span></span><span></span>
-        </button>
-        ${menu}
-      </div>
-    </header>`;
+function recordHand(hand: HandState): void {
+  if (state.logs === null) return;
+  const logs = [...state.logs, encodeHand(hand)];
+  try {
+    saveHandLogs(logs);
+    state.logs = logs;
+  } catch (e) {
+    console.error(e);
+  }
 }
 
 const SUIT_SYMBOL = { s: "♠", h: "♥", d: "♦", c: "♣" } as const;
@@ -118,6 +117,16 @@ function modalHtml(item: HistoryItem): string {
 }
 
 function render(): void {
+  app.innerHTML = practiceHtml();
+
+  // 履歴が見切れる場合のみ、最新（右端）が見えるようにスクロール
+  const history = app.querySelector<HTMLElement>(".hand-history");
+  if (history && history.scrollWidth > history.clientWidth) {
+    history.scrollLeft = history.scrollWidth - history.clientWidth;
+  }
+}
+
+function practiceHtml(): string {
   const { hand } = state;
   const done = hand.toAct === null;
 
@@ -137,7 +146,8 @@ function render(): void {
 
   const controls = done
     ? `<div class="result">
-         <button id="next" class="btn">次のハンド <kbd>Space</kbd></button>
+         <button data-next="skip" class="btn btn-skip">保存しない</button>
+         <button data-next="save" class="btn btn-save">保存して次のハンド <kbd>Space</kbd></button>
        </div>`
     : `<div class="actions">${[...legalActions(hand)]
         .reverse() // 表示は fold → check/call → raise の順
@@ -152,8 +162,7 @@ function render(): void {
     .map((item, i) => `<li data-history="${i}"${item.current ? ' class="current"' : ""}><span class="hh-player"><span>${item.position}</span><span>${item.handClass}</span></span><span class="hh-action">${item.action}</span></li>`)
     .join("")}</ol>`;
 
-  app.innerHTML = `
-    ${headerHtml(state.menuOpen)}
+  return `
     <main>
       ${lineHtml}
       <div class="table">
@@ -168,12 +177,6 @@ function render(): void {
       ${controls}
     </main>
     ${state.selected !== null && items[state.selected] ? modalHtml(items[state.selected]!) : ""}`;
-
-  // 履歴が見切れる場合のみ、最新（右端）が見えるようにスクロール
-  const history = app.querySelector<HTMLElement>(".hand-history");
-  if (history && history.scrollWidth > history.clientWidth) {
-    history.scrollLeft = history.scrollWidth - history.clientWidth;
-  }
 }
 
 function choose(action: Action): void {
@@ -188,7 +191,10 @@ function setBlindChop(enabled: boolean): void {
   render();
 }
 
-function next(): void {
+/** 終了したハンドを（save なら保存して）次のハンドへ */
+function next(save: boolean): void {
+  if (state.hand.toAct !== null) return;
+  if (save) recordHand(state.hand);
   state.hand = initHand();
   render();
 }
@@ -203,20 +209,8 @@ function closeModal(): void {
   render();
 }
 
-function setMenuOpen(open: boolean): void {
-  state.menuOpen = open;
-  render();
-}
-
 app.addEventListener("click", (e) => {
   const el = e.target as HTMLElement;
-  if (el.closest("#menu-toggle")) return setMenuOpen(!state.menuOpen);
-  // メニュー表示中は、項目の選択・メニュー外のクリックのどちらでも閉じるだけ
-  if (state.menuOpen) {
-    if (!el.closest(".menu a") && el.closest(".menu")) return;
-    return setMenuOpen(false);
-  }
-
   // モーダル内側のクリックでは閉じない（背景と×ボタンのみ）
   if (el.closest(".modal") && !el.closest(".modal-close")) return;
   if (el.closest("[data-close-modal]")) return closeModal();
@@ -224,9 +218,9 @@ app.addEventListener("click", (e) => {
   const historyItem = el.closest<HTMLElement>("[data-history]");
   if (historyItem) return openModal(Number(historyItem.dataset.history));
 
-  const target = el.closest<HTMLElement>("[data-action], #next");
+  const target = el.closest<HTMLElement>("[data-action], [data-next]");
   if (!target) return;
-  if (target.id === "next") next();
+  if (target.dataset.next !== undefined) next(target.dataset.next === "save");
   else choose(target.dataset.action as Action);
 });
 
@@ -235,16 +229,10 @@ app.addEventListener("change", (e) => {
   if (el.id === "blind-chop") setBlindChop(el.checked);
 });
 
-// メニューの現在地表示を更新
-window.addEventListener("hashchange", render);
-
 document.addEventListener("keydown", (e) => {
   if (e.repeat) return;
-  // メニュー表示中は Esc で閉じるのみ
-  if (state.menuOpen) {
-    if (e.key === "Escape") setMenuOpen(false);
-    return;
-  }
+  // メニュー表示中はショートカット無効（Esc で閉じる処理はヘッダー側）
+  if (isMenuOpen()) return;
   // モーダル表示中は Esc で閉じるのみ（アクションのショートカットは無効）
   if (state.selected !== null) {
     if (e.key === "Escape") closeModal();
@@ -255,8 +243,9 @@ document.addEventListener("keydown", (e) => {
   if (action && !done) choose(action);
   else if ((e.key === " " || e.key === "Enter") && done) {
     e.preventDefault();
-    next();
+    next(true);
   }
 });
 
+mountHeader(document.querySelector<HTMLElement>("#header")!, "practice");
 render();

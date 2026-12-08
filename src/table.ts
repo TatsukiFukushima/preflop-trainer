@@ -1,4 +1,4 @@
-import { createDeck, shuffle } from "./cards";
+import { createDeck, shuffle, type Card } from "./cards";
 import { sortHole, type HoleCards } from "./hand";
 import { raiseSize, type Participant } from "./sizing";
 
@@ -40,9 +40,11 @@ export type HandState = {
   readonly history: readonly ActionRecord[];
 };
 
-/** 6人に2枚ずつ配り（1枚ずつ2周）、ブラインドを置いてUTGの手番から開始 */
-export function initHand(): HandState {
-  const deck = shuffle(createDeck());
+/**
+ * 6人に2枚ずつ配り（1枚ずつ2周）、ブラインドを置いてUTGの手番から開始。
+ * deck を省略するとシャッフルしたデッキを使う
+ */
+export function initHand(deck: readonly Card[] = shuffle(createDeck())): HandState {
   const n = POSITIONS.length;
   const seats: Seat[] = POSITIONS.map((position, i) => {
     const blind = BLINDS[position] ?? 0;
