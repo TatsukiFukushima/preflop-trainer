@@ -8,6 +8,8 @@ import type { HandLog } from "../../lib/handCodec";
 import { POSITIONS } from "../../lib/table";
 import { clearHandLogs, loadHandLogs } from "../../services/handLogs";
 import { loadModeId, saveModeId } from "../../services/mode";
+import { computeReport, type Report } from "./report";
+import { reportHtml } from "./reportView";
 import { computeStats, type Counts, type Stats } from "./stats";
 
 /** 読み込みに失敗した場合は null */
@@ -53,15 +55,48 @@ function statsHtml(stats: Stats | null): string {
     </div>`;
 }
 
+/** 計算に失敗した場合は null */
+function reportOrNull(logs: readonly HandLog[] | null): Report | null {
+  if (logs === null) return null;
+  try {
+    return computeReport(logs);
+  } catch (e) {
+    console.error("レポートを計算できませんでした", e);
+    return null;
+  }
+}
+
+type Tab = "stats" | "report";
+
 const initialMode = loadModeId();
 const initialLogs = loadLogsOrNull(initialMode);
 // 計算は重いので、モーダル開閉などの再描画のたびではなく、ログが変わったときだけ行う
-const state: { mode: ModeId; logs: HandLog[] | null; stats: Stats | null; confirmingReset: boolean } = {
+const state: {
+  mode: ModeId;
+  logs: HandLog[] | null;
+  stats: Stats | null;
+  report: Report | null;
+  reportHand: string | null;
+  tab: Tab;
+  confirmingReset: boolean;
+} = {
   mode: initialMode,
   logs: initialLogs,
   stats: statsOrNull(initialLogs),
+  report: reportOrNull(initialLogs),
+  /** レポートで選んだハンド。null なら全ハンドの合計を表示 */
+  reportHand: null,
+  /** スマホ幅で表示するタブ（PC 幅では両方を縦に並べるため使わない） */
+  tab: "stats",
   confirmingReset: false,
 };
+
+/** ログが変わったら呼ぶ（スタッツとレポートを計算し直す） */
+function setLogs(logs: HandLog[] | null): void {
+  state.logs = logs;
+  state.stats = statsOrNull(logs);
+  state.report = reportOrNull(logs);
+}
 
 const app = document.querySelector<HTMLElement>("#app")!;
 
@@ -80,15 +115,31 @@ function confirmModalHtml(logs: readonly HandLog[] | null): string {
 }
 
 function render(): void {
-  const { logs } = state;
+  const { logs, tab } = state;
+  const tabButton = (t: Tab, label: string) =>
+    `<button type="button" class="analyze-tab${tab === t ? " is-active" : ""}" role="tab" aria-selected="${tab === t}" data-tab="${t}">${label}</button>`;
+  const section = (t: Tab, title: string, body: string) =>
+    `<section class="analyze-section${tab === t ? " is-active" : ""}" role="tabpanel"><h2>${title}</h2>${body}</section>`;
   app.innerHTML = `
     <main class="analyze">
-      <h2>Stats</h2>
       ${modeSelectHtml(state.mode, "analyze-mode")}
-      ${statsHtml(state.stats)}
+      <div class="analyze-tabs" role="tablist">${tabButton("stats", "Stats")}${tabButton("report", "Report")}</div>
+      ${section("stats", "Stats", statsHtml(state.stats))}
+      ${section("report", "Report", reportHtml(state.report, state.reportHand))}
       <button class="btn btn-danger reset-logs" data-open-reset>ハンドログをリセット</button>
     </main>
     ${state.confirmingReset ? confirmModalHtml(logs) : ""}`;
+}
+
+/** レポートのハンドを選ぶ。選択中のハンドをもう一度選ぶと解除（全ハンドの合計に戻る） */
+function toggleReportHand(hand: string): void {
+  state.reportHand = state.reportHand === hand ? null : hand;
+  render();
+}
+
+function setTab(tab: Tab): void {
+  state.tab = tab;
+  render();
 }
 
 function setConfirming(confirming: boolean): void {
@@ -98,16 +149,14 @@ function setConfirming(confirming: boolean): void {
 
 function resetLogs(): void {
   clearHandLogs(state.mode);
-  state.logs = [];
-  state.stats = statsOrNull([]);
+  setLogs([]);
   setConfirming(false);
 }
 
 function setMode(mode: ModeId): void {
   state.mode = mode;
   saveModeId(mode);
-  state.logs = loadLogsOrNull(mode);
-  state.stats = statsOrNull(state.logs);
+  setLogs(loadLogsOrNull(mode));
   render();
 }
 
@@ -120,6 +169,10 @@ app.addEventListener("change", (e) => {
 
 app.addEventListener("click", (e) => {
   const el = e.target as HTMLElement;
+  const tab = el.closest<HTMLElement>("[data-tab]");
+  if (tab) return setTab(tab.dataset.tab as Tab);
+  const cell = el.closest<HTMLElement>("[data-range-hand]");
+  if (cell) return toggleReportHand(cell.dataset.rangeHand!);
   if (el.closest("[data-open-reset]")) return setConfirming(true);
   if (el.closest("[data-confirm-reset]")) return resetLogs();
   // モーダル内側のクリックでは閉じない（背景とキャンセルボタンのみ）

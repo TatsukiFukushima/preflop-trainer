@@ -2,11 +2,59 @@
 .analyze h2 { font-size: 18px; margin: 8px 0 12px; }
 .analyze p { margin: 0; }
 .analyze .reset-logs { margin-top: 24px; }
-.analyze-mode { margin-bottom: 12px; }
+.analyze-mode { margin: 8px 0 12px; }
 
-/* スマホ幅：左端をヘッダーのタイトル（padding 16px）に揃える */
+/* Stats / Report。PC 幅では縦に並べ、タブは出さない */
+.analyze-section + .analyze-section { margin-top: 24px; }
+.analyze-tabs { display: none; }
+.analyze-tab {
+  flex: 1;
+  font: inherit; font-size: 14px; font-weight: 600; color: var(--color-muted);
+  padding: 8px 0; border: 0; border-bottom: 2px solid transparent; background: none;
+  cursor: pointer;
+}
+.analyze-tab.is-active { color: var(--color-text); border-bottom-color: var(--color-accent); }
+
+/* レポート（13×13 の表と、選んだハンドの評価） */
+.report {
+  /* マスの塗り分け。大正解はとても暗い緑。ミスは明るい色、正解はやや暗い色で、アクションごとに Raise 赤・Call 緑・Fold 青 */
+  --eval-best: #173a1f;
+  --miss-raise: #ff6b6b;
+  --miss-call: #74d67f;
+  --miss-fold: #4fb3dc;
+  --good-raise: #a33b3b;
+  --good-call: #3b7f45;
+  --good-fold: #2b6178;
+  max-width: 480px;
+}
+.analyze .report-hands { margin-bottom: 8px; font-size: 13px; color: var(--color-muted); }
+.analyze .report-target { margin: 16px 0 8px; font-size: 18px; font-weight: 600; }
+.report-judged { margin-left: 12px; font-size: 13px; font-weight: 400; color: var(--color-muted); }
+/* 13×13 の表の外枠（記録の無いマスは塗らないため、表の範囲が分かるように） */
+.report .range-grid { border: 1px solid #777; }
+/* 選んだハンドの評価（表のマスと同じ塗り分け） */
+.report-bar { height: 12px; margin-bottom: 8px; border-radius: 2px; }
+.analyze .report-empty { font-size: 13px; color: var(--color-muted); }
+.report-tally { width: 100%; border-collapse: collapse; font-size: 14px; font-variant-numeric: tabular-nums; }
+.report-tally th, .report-tally td { padding: 6px 8px; border-bottom: 1px solid #2a3036; }
+.report-tally thead th { color: var(--color-muted); font-size: 12px; font-weight: 600; text-align: right; white-space: nowrap; }
+.report-tally th[scope="row"] { text-align: left; white-space: nowrap; }
+.report-tally td { text-align: right; }
+.report-tally tbody tr:last-child th, .report-tally tbody tr:last-child td { border-bottom: none; }
+/* 割合の下に回数を小さく出す */
+.report-count { display: block; font-size: 11px; color: var(--color-muted); }
+/* 行ラベルの色（マスの色は暗くて文字には向かないため別に指定） */
+.report-tally .eval-best { color: var(--color-call); }
+.report-tally .eval-good { color: #5fae6a; }
+.report-tally .eval-miss { color: var(--color-raise); }
+
+/* スマホ幅：左端をヘッダーのタイトル（padding 16px）に揃える。Stats と Report はタブで切り替える */
 @media (max-width: 480px) {
   main.analyze { padding-left: 16px; }
+  .analyze-tabs { display: flex; margin-bottom: 4px; border-bottom: 1px solid #2a3036; }
+  .analyze-section { display: none; }
+  .analyze-section.is-active { display: block; }
+  .analyze-section + .analyze-section { margin-top: 0; }
 }
 
 /* ポジション別スタッツ。画面に収まらない場合は表だけ横スクロールし、Pos 列は固定する */

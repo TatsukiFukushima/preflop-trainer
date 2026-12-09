@@ -1,5 +1,5 @@
-import { RANKS } from "../lib/cards";
 import { strategyFor, type RangeBook, type Strategy } from "../lib/range";
+import { handGridHtml } from "./handGrid";
 
 /** 表示順（左から）と表示名。CSS の色は .freq-<key> */
 const SEGMENTS = [
@@ -8,14 +8,6 @@ const SEGMENTS = [
   { key: "check", label: "Check" },
   { key: "fold", label: "Fold" },
 ] as const satisfies readonly { key: keyof Strategy; label: string }[];
-
-/** 13×13 の並びでのハンド。対角線がペア、右上がスーテッド、左下がオフスート */
-function gridHand(row: number, col: number): string {
-  const hi = RANKS[Math.min(row, col)]!;
-  const lo = RANKS[Math.max(row, col)]!;
-  if (row === col) return `${hi}${lo}`;
-  return `${hi}${lo}${row < col ? "s" : "o"}`;
-}
 
 const percent = (f: number) => `${Math.round(f * 1000) / 10}%`;
 
@@ -48,19 +40,10 @@ export function rangeGridHtml(book: RangeBook, spot: string, hand: string): stri
   const own = strategyFor(book, spot, hand);
   if (own === null) return `<p class="range-message">このスポットのレンジは未登録です</p>`;
 
-  const cells = RANKS.flatMap((_, row) =>
-    RANKS.map((_, col) => {
-      const h = gridHand(row, col);
-      const s = strategyFor(book, spot, h)!;
-      const cls = ["range-cell", h === hand && "is-hand"].filter(Boolean).join(" ");
-      return `<div class="${cls}" data-range-hand="${h}" style="background: ${cellBackground(s)}">${h}</div>`;
-    }),
-  ).join("");
-
   return `
     <div class="range">
       <p class="range-own">${hand}: ${strategySummary(own)}</p>
       <div class="range-bar" style="background: ${cellBackground(own)}"></div>
-      <div class="range-grid">${cells}</div>
+      ${handGridHtml(hand, (h) => cellBackground(strategyFor(book, spot, h)!))}
     </div>`;
 }

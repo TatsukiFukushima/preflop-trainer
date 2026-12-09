@@ -57,6 +57,17 @@ export function decodeActions(a: string): readonly ActionRecord[] {
   return replayActions(a).history;
 }
 
+const CHAR_EVALUATION: Record<string, Evaluation> = { "0": "best", "1": "good", "2": "miss", "9": "none" };
+
+/** e を評価の並びに戻す。不正な文字なら例外 */
+export function decodeEvaluations(e: string): Evaluation[] {
+  return [...e].map((ch) => {
+    const ev = CHAR_EVALUATION[ch];
+    if (ev === undefined) throw new Error(`評価列に不正な文字があります: "${ch}"（${e}）`);
+    return ev;
+  });
+}
+
 /** c を UTG から順のハンドに戻す。ペアの "o" は取り除く（"QQo" → "QQ"） */
 export function decodeHands(c: string): string[] {
   return Array.from({ length: c.length / 3 }, (_, i) => {
