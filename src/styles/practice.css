@@ -28,6 +28,8 @@
 /* アイコンは卓の中央より右にあるため、スマホ幅で右端からはみ出さないよう左へ広げる */
 .table-mode .tooltip { left: auto; right: -12px; transform: none; }
 .seat.acting { outline: 2px solid var(--color-accent); }
+/* クリックでその人の最新の履歴を開ける席 */
+.seat.has-history { cursor: pointer; }
 .seat.folded { opacity: 0.4; }
 .pos { font-size: 15px; font-weight: 700; }
 /* UTG, HJ, CO, BTN, SB, BB を時計回りに（BTNが一番下） */
@@ -76,6 +78,27 @@
   box-shadow: 0 1px 3px rgba(0, 0, 0, 0.5);
   pointer-events: none;
 }
+/* 卓の左下のサイコロ（クリックで 0〜99 の乱数）。アイコンの右上に小さなヘルプ */
+.dice {
+  position: absolute; left: 0; bottom: 0;
+  /* 右上にはみ出すヘルプ（12px）と数字が重ならないよう広めに空ける */
+  display: flex; align-items: center; gap: 16px;
+  color: rgba(255, 255, 255, 0.7);
+}
+.dice-icon { position: relative; display: inline-flex; }
+.dice-roll {
+  display: inline-flex; padding: 0;
+  border: none; background: none; color: inherit;
+  cursor: pointer;
+}
+.dice-roll:hover, .dice-roll:focus-visible { color: #fff; outline: none; }
+/* 乱数生成モード ON */
+.dice-roll.is-on { color: var(--color-accent); }
+.dice .help { position: absolute; top: -7px; right: -12px; color: rgba(255, 255, 255, 0.6); }
+.dice .help:hover, .dice .help:focus-visible { color: #fff; }
+.dice .help svg { width: 12px; height: 12px; }
+.dice-value { min-width: 2ch; font-size: 18px; font-weight: 700; color: #fff; font-variant-numeric: tabular-nums; }
+
 .bet-0 { left: 50%; top: 26%; }
 .bet-1 { left: 70%; top: 35%; }
 .bet-2 { left: 70%; top: 65%; }
@@ -134,12 +157,14 @@
 .hh-action { background: #50565c; color: #fff; }
 
 /* 履歴モーダルの中身 */
-.history-title { margin: 0 0 12px; font-size: 24px; font-weight: 600; }
-.history-label { margin: 0; color: var(--color-muted); font-size: 20px; font-weight: 700; }
-/* ○ や × はフォントの太字があまり効かないため、文字の輪郭を同じ色でなぞって太くする */
-.eval-mark { margin-left: 8px; font-weight: 700; -webkit-text-stroke: 1.5px currentColor; }
-.eval-ok { color: var(--color-call); }
-.eval-ng { color: var(--color-raise); }
+.history-title { margin: 0 0 12px; font-size: 20px; font-weight: 600; }
+/* 評価アイコンとアクション。高さの違うアイコンと文字を縦中央で揃える */
+.history-label { margin: 0; display: flex; align-items: center; gap: 16px; color: #fff; font-size: 26px; font-weight: 700; }
+/* 評価アイコン（大正解 / 正解 / ミス） */
+.eval-mark { display: inline-flex; }
+.eval-best { color: var(--color-call); }
+.eval-good { color: var(--color-call); }
+.eval-miss { color: var(--color-raise); }
 .eval-none { color: var(--color-muted); }
 
 /* 履歴モーダルのレンジ表（叩き台） */
@@ -151,7 +176,7 @@
   --freq-fold: var(--color-fold);
   margin-top: 16px;
 }
-.range-own { margin: 0 0 8px; font-size: 18px; font-weight: 600; }
+.range-own { margin: 0 0 8px; color: var(--color-muted); font-size: 18px; font-weight: 600; }
 /* 見ているハンドの頻度（レンジ表のマスと同じ塗り分け） */
 .range-bar { height: 12px; margin-bottom: 12px; border-radius: 2px; }
 .range-message { margin: 16px 0 0; font-size: 13px; color: var(--color-muted); }

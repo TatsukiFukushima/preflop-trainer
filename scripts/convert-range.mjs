@@ -3,7 +3,7 @@
 //   npm run convert-range -- <入力ファイル>
 //   （ファイルを省略すると標準入力から読む）
 import { readFileSync } from "node:fs";
-import { convertComboRange } from "../src/rangeConvert.ts";
+import { convertComboRange } from "../src/lib/rangeConvert.ts";
 
 const path = process.argv[2];
 const input = readFileSync(path ?? 0, "utf8");

@@ -1,4 +1,4 @@
-import type { RangeBookSource } from "../range";
+import type { RangeBookSource } from "../../lib/range";
 
 // TODO: 仮のデータ。正しいレンジに置き換える
 export default {

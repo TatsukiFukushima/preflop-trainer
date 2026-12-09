@@ -1,11 +1,14 @@
-import "./styles/base.css";
-import "./styles/analyze.css";
-import { clearHandLogs, loadHandLogs, type HandLog } from "./handLog";
-import { isMenuOpen, mountHeader } from "./header";
-import { helpHtml } from "./help";
-import { loadModeId, modeSelectHtml, parseModeId, saveModeId, type ModeId } from "./mode";
+import "../../styles/base.css";
+import "../../styles/analyze.css";
+import { isMenuOpen, mountHeader } from "../../components/header";
+import { helpHtml } from "../../components/help";
+import { modeSelectHtml } from "../../components/modeSelect";
+import { parseModeId, type ModeId } from "../../constants/modes";
+import type { HandLog } from "../../lib/handCodec";
+import { POSITIONS } from "../../lib/table";
+import { clearHandLogs, loadHandLogs } from "../../services/handLogs";
+import { loadModeId, saveModeId } from "../../services/mode";
 import { computeStats, type Counts, type Stats } from "./stats";
-import { POSITIONS } from "./table";
 
 /** 読み込みに失敗した場合は null */
 function loadLogsOrNull(mode: ModeId): HandLog[] | null {

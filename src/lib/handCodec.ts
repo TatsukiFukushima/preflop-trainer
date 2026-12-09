@@ -1,16 +1,10 @@
 import { createDeck } from "./cards";
+import type { Evaluation } from "./evaluation";
 import { toHandClass } from "./hand";
-import type { ModeId } from "./mode";
 import { applyAction, initHand, type Action, type ActionRecord, type HandState } from "./table";
 
 /** ベットサイズ等のルールを変えたら上げる（古い履歴を正しく再現するため） */
 export const LOG_VERSION = 1;
-
-/** モード導入前の保存キー。中身はアンティ無の 100BB モードとして引き継ぐ */
-const LEGACY_STORAGE_KEY = "preflop-trainer:hands";
-const LEGACY_MODE: ModeId = "100bb_3bbcap_5rake_noante";
-
-const storageKey = (mode: ModeId) => `preflop-trainer:hands:${mode}`;
 
 /** 1ハンド分の圧縮した履歴 */
 export type HandLog = {
@@ -18,14 +12,24 @@ export type HandLog = {
   readonly c: string;
   /** アクション列。例: "fffrfc" */
   readonly a: string;
+  /**
+   * 各アクションの評価（a と同じ順番・同じ長さ）。0: 大正解 / 1: 正解 / 2: ミス / 9: 判定不可。例: "000192"
+   * 評価を保存する前の履歴には無い
+   */
+  readonly e?: string;
   readonly v: number;
 };
 
 const ACTION_CHAR: Record<Action, string> = { raise: "r", call: "c", check: "x", fold: "f" };
+const EVALUATION_CHAR: Record<Evaluation, string> = { best: "0", good: "1", miss: "2", none: "9" };
 
-export function encodeHand(hand: HandState): HandLog {
+/** evaluations はアクション（hand.history）と同じ順番の評価 */
+export function encodeHand(hand: HandState, evaluations: readonly Evaluation[]): HandLog {
+  if (evaluations.length !== hand.history.length) {
+    throw new Error(`評価の数（${evaluations.length}）がアクションの数（${hand.history.length}）と一致しません`);
+  }
   const c = hand.seats.map((s) => toHandClass(s.cards).padEnd(3, "o")).join("");
-  return { c, a: encodeActions(hand.history), v: LOG_VERSION };
+  return { c, a: encodeActions(hand.history), e: evaluations.map((ev) => EVALUATION_CHAR[ev]).join(""), v: LOG_VERSION };
 }
 
 /** アクションの履歴を "fffrfc" の形にする */
@@ -59,40 +63,4 @@ export function decodeHands(c: string): string[] {
     const h = c.slice(i * 3, i * 3 + 3);
     return h[0] === h[1] ? h.slice(0, 2) : h;
   });
-}
-
-/** 旧キーの履歴を新キーへ移す。新キーに既にデータがあれば、上書きしないよう何もしない */
-function migrateLegacyHandLogs(): void {
-  const legacy = localStorage.getItem(LEGACY_STORAGE_KEY);
-  if (legacy === null) return;
-  const key = storageKey(LEGACY_MODE);
-  if (localStorage.getItem(key) !== null) {
-    console.warn(`旧キー（${LEGACY_STORAGE_KEY}）と新キー（${key}）の両方に履歴があるため、移行しませんでした`);
-    return;
-  }
-  localStorage.setItem(key, legacy);
-  localStorage.removeItem(LEGACY_STORAGE_KEY);
-}
-
-export function loadHandLogs(mode: ModeId): HandLog[] {
-  migrateLegacyHandLogs();
-  const key = storageKey(mode);
-  const raw = localStorage.getItem(key);
-  if (raw === null) return [];
-  const parsed: unknown = JSON.parse(raw);
-  if (!Array.isArray(parsed)) throw new Error(`保存されたハンド履歴の形式が不正です（${key}）`);
-  return parsed as HandLog[];
-}
-
-/** そのモードの保存済みハンド履歴をすべて削除する */
-export function clearHandLogs(mode: ModeId): void {
-  localStorage.removeItem(storageKey(mode));
-}
-
-export function saveHandLogs(mode: ModeId, logs: readonly HandLog[]): void {
-  try {
-    localStorage.setItem(storageKey(mode), JSON.stringify(logs));
-  } catch (e) {
-    throw new Error(`ハンド履歴を保存できませんでした（${logs.length} ハンド）。容量上限の可能性があります`, { cause: e });
-  }
 }

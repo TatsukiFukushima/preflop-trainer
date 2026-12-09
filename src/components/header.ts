@@ -1,5 +1,5 @@
 /** 全ページ共通のヘッダー。PC はリンクを直接並べ、480px 以下はハンバーガーメニュー（切り替えは CSS） */
-import "./styles/header.css";
+import "../styles/header.css";
 
 export type Page = "practice" | "analyze";
 

@@ -1,5 +1,5 @@
-import { decodeActions, type HandLog } from "./handLog";
-import { POSITIONS, type ActionRecord, type Position } from "./table";
+import { decodeActions, type HandLog } from "../../lib/handCodec";
+import { POSITIONS, type ActionRecord, type Position } from "../../lib/table";
 
 export type Counts = {
   /** 1回以上アクションした回数（BB のウォークやチョップ時の SB・BB など、手番が来なかったハンドは含まない） */

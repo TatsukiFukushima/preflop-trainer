@@ -1,6 +1,6 @@
 import { RANKS } from "./cards";
-import { LOG_VERSION, replayActions } from "./handLog";
-import type { ModeId } from "./mode";
+import { LOG_VERSION, replayActions } from "./handCodec";
+import type { ModeId } from "../constants/modes";
 import { legalActions, type Action } from "./table";
 
 /** レンジに書くアクション。残りの頻度は fold（fold できないスポットでは check）になるため、それは書かない */
@@ -117,9 +117,9 @@ export function strategyFor(book: RangeBook, spotKey: string, handClass: string)
 
 /** モードごとのレンジファイル。選んだモードのものだけを読み込む */
 const SOURCES: Record<ModeId, () => Promise<{ default: RangeBookSource }>> = {
-  "100bb_3bbcap_5rake_noante": () => import("./ranges/100bb_3bbcap_5rake_noante"),
-  "100bb_4_5bbcap_5rake_ante": () => import("./ranges/100bb_4_5bbcap_5rake_ante"),
-  "40bb_ante": () => import("./ranges/40bb_ante"),
+  "100bb_3bbcap_5rake_noante": () => import("../data/ranges/100bb_3bbcap_5rake_noante"),
+  "100bb_4_5bbcap_5rake_ante": () => import("../data/ranges/100bb_4_5bbcap_5rake_ante"),
+  "40bb_ante": () => import("../data/ranges/40bb_ante"),
 };
 
 const cache = new Map<ModeId, Promise<RangeBook>>();

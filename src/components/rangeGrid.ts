@@ -1,5 +1,5 @@
-import { RANKS } from "./cards";
-import { strategyFor, type RangeBook, type Strategy } from "./range";
+import { RANKS } from "../lib/cards";
+import { strategyFor, type RangeBook, type Strategy } from "../lib/range";
 
 /** 表示順（左から）と表示名。CSS の色は .freq-<key> */
 const SEGMENTS = [
