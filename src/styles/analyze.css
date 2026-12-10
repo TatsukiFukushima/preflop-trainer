@@ -47,6 +47,12 @@
 .report-tally .eval-best { color: var(--color-call); }
 .report-tally .eval-good { color: #5fae6a; }
 .report-tally .eval-miss { color: var(--color-raise); }
+/* 列見出し（アクション）の色はレンジ表と同じ */
+.report-tally thead th.group-raise { color: var(--color-raise); }
+.report-tally thead th.group-call { color: var(--color-call); }
+/* Fold の青はそのままだと文字として暗いため、明るくする */
+.report-tally thead th.group-fold { color: #5aaed0; }
+.eval-icon { display: inline-flex; vertical-align: middle; }
 
 /* スマホ幅：左端をヘッダーのタイトル（padding 16px）に揃える。Stats と Report はタブで切り替える */
 @media (max-width: 480px) {

@@ -180,6 +180,15 @@ app.addEventListener("click", (e) => {
   if (el.closest("[data-cancel-reset]")) setConfirming(false);
 });
 
+// レンジ表の外をクリックしたら、ハンドの選択を解除する（全ハンドの合計に戻る）。
+// マスのクリックは上の app のリスナーで処理済み（再描画で外れた要素も closest で辿れる）
+document.addEventListener("click", (e) => {
+  if (state.reportHand === null || state.confirmingReset) return;
+  if ((e.target as HTMLElement).closest(".range-grid")) return;
+  state.reportHand = null;
+  render();
+});
+
 document.addEventListener("keydown", (e) => {
   if (state.confirmingReset && !isMenuOpen() && e.key === "Escape") setConfirming(false);
 });
