@@ -6,6 +6,7 @@ import { allowsBlindChop } from "../../constants/modes";
 import { legalActions, previewAction, previewLabel, type Action } from "../../lib/table";
 import type { HistoryItem } from "./history";
 import { historyModalHtml } from "./historyModal";
+import { resultModalHtml } from "./resultModal";
 import type { PracticeState } from "./state";
 
 /** アクションのショートカットキー（ボタンに表示する表記） */
@@ -86,6 +87,7 @@ export function practiceHtml(state: PracticeState, items: readonly HistoryItem[]
   return `
     <main>
       ${historyBarHtml(items)}
+      <div class="table-area">
       <div class="table">
         ${modeSelectHtml(state.mode, "table-mode")}
         ${allowsBlindChop(state.mode)
@@ -97,6 +99,8 @@ export function practiceHtml(state: PracticeState, items: readonly HistoryItem[]
         ${seatsHtml(state, items)}
         <div class="dealer-button"></div>
         ${diceHtml(state)}
+      </div>
+      ${state.hand.toAct === null && !state.resultClosed ? resultModalHtml(state, items) : ""}
       </div>
       ${controlsHtml(state)}
     </main>

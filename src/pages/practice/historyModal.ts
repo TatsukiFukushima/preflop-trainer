@@ -4,17 +4,18 @@ import type { Evaluation } from "../../lib/evaluation";
 import { evaluationOf, type HistoryItem } from "./history";
 import type { PracticeState } from "./state";
 
-const evalIcon = (icon: IconNode) => createElement(icon, { width: 36, height: 36, "stroke-width": 2.5, "aria-hidden": "true" }).outerHTML;
-const EVALUATION_MARK: Record<Evaluation, { cls: string; icon: string; label: string }> = {
-  best: { cls: "eval-best", icon: evalIcon(CheckCheck), label: "大正解" },
-  good: { cls: "eval-good", icon: evalIcon(Check), label: "正解" },
-  miss: { cls: "eval-miss", icon: evalIcon(CircleExclamationPoint), label: "ミス" },
-  none: { cls: "eval-none", icon: "-", label: "評価なし" },
+const EVALUATION_MARK: Record<Evaluation, { cls: string; icon: IconNode | null; label: string }> = {
+  best: { cls: "eval-best", icon: CheckCheck, label: "大正解" },
+  good: { cls: "eval-good", icon: Check, label: "正解" },
+  miss: { cls: "eval-miss", icon: CircleExclamationPoint, label: "ミス" },
+  none: { cls: "eval-none", icon: null, label: "評価なし" },
 };
 
-function evaluationHtml(evaluation: Evaluation): string {
+/** 評価アイコン（評価なしは "-"）。size は px */
+export function evaluationHtml(evaluation: Evaluation, size = 36): string {
   const { cls, icon, label } = EVALUATION_MARK[evaluation];
-  return `<span class="eval-mark ${cls}" role="img" aria-label="${label}">${icon}</span>`;
+  const svg = icon === null ? "-" : createElement(icon, { width: size, height: size, "stroke-width": 2.5, "aria-hidden": "true" }).outerHTML;
+  return `<span class="eval-mark ${cls}" role="img" aria-label="${label}">${svg}</span>`;
 }
 
 function rangeSectionHtml(state: PracticeState, item: HistoryItem): string {

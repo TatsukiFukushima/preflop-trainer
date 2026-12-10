@@ -1,10 +1,10 @@
 /* Practice ページ：卓・席・カード・チップ・アクションボタン・履歴 */
 
-/* 卓 */
+/* 卓と、ハンド終了時に卓に重ねる結果 */
+.table-area { position: relative; margin: 0 auto 24px; }
 .table {
   position: relative;
   height: 340px;
-  margin: 0 auto 24px;
   border-radius: 170px;
   background: radial-gradient(ellipse at center, #1f6b45 0%, #164d33 100%);
   border: 10px solid #3a2a1c;
@@ -166,6 +166,32 @@
 .eval-good { color: var(--color-call); }
 .eval-miss { color: var(--color-raise); }
 .eval-none { color: var(--color-muted); }
+
+/* ハンド終了時の結果（縦は卓の範囲、横は中身の幅で中央に重ねる。行が多い場合は中だけスクロール） */
+.result-panel {
+  position: absolute; top: 0; bottom: 0; left: 50%;
+  transform: translateX(-50%);
+  width: max-content; max-width: 100%;
+  z-index: 6;
+  display: flex; flex-direction: column; align-items: center; gap: 12px;
+  /* 右上の × と一覧が重ならないよう左右を広めに */
+  padding: 20px 36px; box-sizing: border-box;
+  border-radius: 10px;
+  background: #1f252b;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.5);
+  overflow-y: auto;
+}
+.result-overall { display: flex; justify-content: center; }
+.result-list { list-style: none; margin: 0; padding: 0; }
+.result-list li {
+  display: grid; grid-template-columns: 28px 52px 48px 1fr; align-items: center; gap: 10px;
+  padding: 8px 10px; border-bottom: 1px solid #2a3036;
+  font-size: 17px; cursor: pointer;
+}
+.result-list li:last-child { border-bottom: none; }
+.result-list li:hover { background: #2a3036; }
+.result-pos { font-weight: 700; }
+.result-hand { color: var(--color-muted); }
 
 /* 履歴モーダルのレンジ表（叩き台） */
 .modal-history { width: min(92vw, 480px); box-sizing: border-box; }

@@ -33,6 +33,7 @@ const state: PracticeState = {
   logs: loadLogsOrNull(initialMode),
   book: { status: "loading" },
   peeked: false,
+  resultClosed: false,
   diceMode: loadDiceMode(),
   dice: null,
   diceLog: [],
@@ -116,6 +117,7 @@ function setMode(mode: ModeId): void {
 function dealNewHand(): void {
   state.hand = initHand();
   state.peeked = false;
+  state.resultClosed = false;
   state.diceLog = [];
   rollDice();
 }
@@ -150,6 +152,11 @@ function openModal(index: number): void {
   render();
 }
 
+function closeResult(): void {
+  state.resultClosed = true;
+  render();
+}
+
 function closeModal(): void {
   state.selected = null;
   state.rangeHand = null;
@@ -171,6 +178,7 @@ app.addEventListener("click", (e) => {
   // モーダル内側のクリックでは閉じない（背景と×ボタンのみ）
   if (el.closest(".modal") && !el.closest(".modal-close")) return;
   if (el.closest("[data-close-modal]")) return closeModal();
+  if (el.closest("[data-close-result]")) return closeResult();
 
   if (el.closest("[data-dice]")) return toggleDiceMode();
 
@@ -204,6 +212,7 @@ document.addEventListener("keydown", (e) => {
     return;
   }
   const done = state.hand.toAct === null;
+  if (e.key === "Escape" && done && !state.resultClosed) return closeResult();
   const action = KEY_TO_ACTION[e.key.toLowerCase()];
   if (action && !done) choose(action);
   else if ((e.key === " " || e.key === "Enter") && done) {

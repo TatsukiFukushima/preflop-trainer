@@ -20,6 +20,8 @@ export type PracticeState = {
   book: BookState;
   /** 現在のハンドで、プレイ中に回答（レンジ表）を見たか。見たハンドはログに保存しない */
   peeked: boolean;
+  /** 現在のハンドの結果を閉じたか（ハンド終了時に表示し、閉じたらそのハンドでは再表示しない） */
+  resultClosed: boolean;
   /** 乱数生成モード。ON の間は手番ごとに乱数を出す */
   diceMode: boolean;
   /** 今の手番の乱数（0〜99）。モード OFF の間も保持し、表示しないだけ。ハンド終了後は null */
