@@ -195,17 +195,7 @@
 
 /* 履歴モーダルのレンジ表（叩き台） */
 .modal-history { width: min(92vw, 480px); box-sizing: border-box; }
-.range {
-  --freq-raise: var(--color-raise);
-  --freq-call: var(--color-call);
-  --freq-check: var(--color-call);
-  --freq-fold: var(--color-fold);
-  margin-top: 16px;
-}
-.range-own { margin: 0 0 8px; color: var(--color-muted); font-size: 18px; font-weight: 600; }
-/* 見ているハンドの頻度（レンジ表のマスと同じ塗り分け） */
-.range-bar { height: 12px; margin-bottom: 12px; border-radius: 2px; }
-.range-message { margin: 16px 0 0; font-size: 13px; color: var(--color-muted); }
+/* レンジ表本体のスタイルは rangeGrid.css */
 
 /* スマホ幅 */
 @media (max-width: 480px) {

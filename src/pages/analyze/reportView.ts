@@ -6,9 +6,9 @@ import { ACTION_GROUPS, JUDGED_EVALUATIONS, countOf, judgedCount, type ActionGro
 const EVALUATION_LABEL: Record<JudgedEvaluation, string> = { best: "大正解", good: "正解", miss: "ミス" };
 const EVALUATION_ICON: Record<JudgedEvaluation, IconNode> = { best: CheckCheck, good: Check, miss: CircleExclamationPoint };
 
-/** 評価のアイコン。文言は読み上げとホバー用に残す */
-function evaluationIconHtml(ev: JudgedEvaluation): string {
-  const icon = createElement(EVALUATION_ICON[ev], { width: 24, height: 24, "stroke-width": 3, "aria-hidden": "true" }).outerHTML;
+/** 評価のアイコン。文言は読み上げとホバー用に残す。size は px */
+export function evaluationIconHtml(ev: JudgedEvaluation, size = 24): string {
+  const icon = createElement(EVALUATION_ICON[ev], { width: size, height: size, "stroke-width": 3, "aria-hidden": "true" }).outerHTML;
   return `<span class="eval-icon" title="${EVALUATION_LABEL[ev]}" aria-label="${EVALUATION_LABEL[ev]}">${icon}</span>`;
 }
 const GROUP_LABEL: Record<ActionGroup, string> = { raise: "Allin / Raise", call: "Call / Check", fold: "Fold" };

@@ -5,9 +5,12 @@ import { helpHtml } from "../../components/help";
 import { modeSelectHtml } from "../../components/modeSelect";
 import { parseModeId, type ModeId } from "../../constants/modes";
 import type { HandLog } from "../../lib/handCodec";
+import { loadRangeBook } from "../../lib/range";
 import { POSITIONS } from "../../lib/table";
 import { clearHandLogs, loadHandLogs } from "../../services/handLogs";
 import { loadModeId, saveModeId } from "../../services/mode";
+import { computeHistory, type HistoryEntry } from "./history";
+import { HISTORY_PAGE_SIZE, historyModalHtml, historySectionHtml, type BookState } from "./historyView";
 import { computeReport, type Report } from "./report";
 import { reportHtml } from "./reportView";
 import { computeStats, type Counts, type Stats } from "./stats";
@@ -66,6 +69,17 @@ function reportOrNull(logs: readonly HandLog[] | null): Report | null {
   }
 }
 
+/** 計算に失敗した場合は null */
+function historyOrNull(logs: readonly HandLog[] | null): HistoryEntry[] | null {
+  if (logs === null) return null;
+  try {
+    return computeHistory(logs);
+  } catch (e) {
+    console.error("履歴を作れませんでした", e);
+    return null;
+  }
+}
+
 type Tab = "stats" | "report";
 
 const initialMode = loadModeId();
@@ -77,6 +91,11 @@ const state: {
   stats: Stats | null;
   report: Report | null;
   reportHand: string | null;
+  history: HistoryEntry[] | null;
+  historyLimit: number;
+  openedEntry: HistoryEntry | null;
+  modalRangeHand: string | null;
+  book: BookState;
   tab: Tab;
   confirmingReset: boolean;
 } = {
@@ -86,6 +105,14 @@ const state: {
   report: reportOrNull(initialLogs),
   /** レポートで選んだハンド。null なら全ハンドの合計を表示 */
   reportHand: null,
+  history: historyOrNull(initialLogs),
+  /** 履歴の表示件数 */
+  historyLimit: HISTORY_PAGE_SIZE,
+  /** モーダルで開いている履歴 */
+  openedEntry: null,
+  /** モーダルのレンジ表で選んだハンド。null なら開いた履歴のハンド */
+  modalRangeHand: null,
+  book: { status: "loading" },
   /** スマホ幅で表示するタブ（PC 幅では両方を縦に並べるため使わない） */
   tab: "stats",
   confirmingReset: false,
@@ -96,6 +123,27 @@ function setLogs(logs: HandLog[] | null): void {
   state.logs = logs;
   state.stats = statsOrNull(logs);
   state.report = reportOrNull(logs);
+  state.history = historyOrNull(logs);
+  state.historyLimit = HISTORY_PAGE_SIZE;
+  state.openedEntry = null;
+}
+
+function loadBook(mode: ModeId): void {
+  state.book = { status: "loading" };
+  loadRangeBook(mode).then(
+    (book) => {
+      // 読み込み中にモードが切り替わっていたら捨てる
+      if (state.mode !== mode) return;
+      state.book = { status: "ready", book };
+      if (state.openedEntry !== null) render();
+    },
+    (e: unknown) => {
+      if (state.mode !== mode) return;
+      console.error("レンジを読み込めませんでした", e);
+      state.book = { status: "error" };
+      if (state.openedEntry !== null) render();
+    },
+  );
 }
 
 const app = document.querySelector<HTMLElement>("#app")!;
@@ -125,20 +173,39 @@ function render(): void {
       ${modeSelectHtml(state.mode, "analyze-mode")}
       <div class="analyze-tabs" role="tablist">${tabButton("stats", "Stats")}${tabButton("report", "Report")}</div>
       ${section("stats", "Stats", statsHtml(state.stats))}
-      ${section("report", "Report", reportHtml(state.report, state.reportHand))}
+      ${section("report", "Report", reportHtml(state.report, state.reportHand) + historySectionHtml(state.history, state.reportHand, state.historyLimit))}
       <button class="btn btn-danger reset-logs" data-open-reset>ハンドログをリセット</button>
     </main>
-    ${state.confirmingReset ? confirmModalHtml(logs) : ""}`;
+    ${state.confirmingReset ? confirmModalHtml(logs) : ""}
+    ${state.openedEntry ? historyModalHtml(state.openedEntry, state.book, state.modalRangeHand) : ""}`;
 }
 
 /** レポートのハンドを選ぶ。選択中のハンドをもう一度選ぶと解除（全ハンドの合計に戻る） */
 function toggleReportHand(hand: string): void {
   state.reportHand = state.reportHand === hand ? null : hand;
+  state.historyLimit = HISTORY_PAGE_SIZE;
   render();
 }
 
 function setTab(tab: Tab): void {
   state.tab = tab;
+  render();
+}
+
+function openEntry(id: string): void {
+  state.openedEntry = state.history?.find((e) => e.id === id) ?? null;
+  state.modalRangeHand = null;
+  render();
+}
+
+function closeEntry(): void {
+  state.openedEntry = null;
+  state.modalRangeHand = null;
+  render();
+}
+
+function showMoreHistory(): void {
+  state.historyLimit += HISTORY_PAGE_SIZE;
   render();
 }
 
@@ -157,6 +224,7 @@ function setMode(mode: ModeId): void {
   state.mode = mode;
   saveModeId(mode);
   setLogs(loadLogsOrNull(mode));
+  loadBook(mode);
   render();
 }
 
@@ -169,10 +237,24 @@ app.addEventListener("change", (e) => {
 
 app.addEventListener("click", (e) => {
   const el = e.target as HTMLElement;
+  // 履歴のモーダル表示中：レンジ表のマスで表示するハンドを切り替え、背景と×で閉じる
+  if (state.openedEntry !== null) {
+    const modalCell = el.closest<HTMLElement>(".modal [data-range-hand]");
+    if (modalCell) {
+      state.modalRangeHand = modalCell.dataset.rangeHand!;
+      return render();
+    }
+    if (el.closest(".modal") && !el.closest(".modal-close")) return;
+    if (el.closest("[data-close-history]")) closeEntry();
+    return;
+  }
   const tab = el.closest<HTMLElement>("[data-tab]");
   if (tab) return setTab(tab.dataset.tab as Tab);
   const cell = el.closest<HTMLElement>("[data-range-hand]");
   if (cell) return toggleReportHand(cell.dataset.rangeHand!);
+  const entry = el.closest<HTMLElement>("[data-history-entry]");
+  if (entry) return openEntry(entry.dataset.historyEntry!);
+  if (el.closest("[data-history-more]")) return showMoreHistory();
   if (el.closest("[data-open-reset]")) return setConfirming(true);
   if (el.closest("[data-confirm-reset]")) return resetLogs();
   // モーダル内側のクリックでは閉じない（背景とキャンセルボタンのみ）
@@ -181,17 +263,21 @@ app.addEventListener("click", (e) => {
 });
 
 // レンジ表の外をクリックしたら、ハンドの選択を解除する（全ハンドの合計に戻る）。
-// マスのクリックは上の app のリスナーで処理済み（再描画で外れた要素も closest で辿れる）
+// マスのクリックは上の app のリスナーで処理済み（再描画で外れた要素も closest で辿れる）。
+// 絞り込み中の履歴の操作と、モーダルの操作（閉じたときの背景のクリックも含む）では解除しない
 document.addEventListener("click", (e) => {
-  if (state.reportHand === null || state.confirmingReset) return;
-  if ((e.target as HTMLElement).closest(".range-grid")) return;
+  if (state.reportHand === null || state.confirmingReset || state.openedEntry !== null) return;
+  if ((e.target as HTMLElement).closest(".range-grid, .analyze-history, .modal-backdrop")) return;
   state.reportHand = null;
   render();
 });
 
 document.addEventListener("keydown", (e) => {
-  if (state.confirmingReset && !isMenuOpen() && e.key === "Escape") setConfirming(false);
+  if (isMenuOpen() || e.key !== "Escape") return;
+  if (state.openedEntry !== null) closeEntry();
+  else if (state.confirmingReset) setConfirming(false);
 });
 
 mountHeader(document.querySelector<HTMLElement>("#header")!, "analyze");
+loadBook(state.mode);
 render();

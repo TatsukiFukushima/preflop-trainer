@@ -1,3 +1,4 @@
+import "../styles/rangeGrid.css";
 import { strategyFor, type RangeBook, type Strategy } from "../lib/range";
 import { handGridHtml } from "./handGrid";
 
