@@ -5,10 +5,10 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "tsc && tsc -p functions && vite build",
+    "build": "tsc && tsc -p worker && vite build",
     "preview": "vite preview",
     "convert-range": "node scripts/convert-range.mjs",
-    "dev:pages": "vite build && wrangler pages dev dist"
+    "dev:worker": "vite build && wrangler dev"
   },
   "devDependencies": {
     "@cloudflare/workers-types": "^5.20261214.1",

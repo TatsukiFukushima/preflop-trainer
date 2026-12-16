@@ -1,0 +1,16 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  // ダッシュボードの Worker 名と一致させる（変えると別の Worker として作られる）
+  "name": "preflop-trainer",
+  "main": "worker/index.ts",
+  "compatibility_date": "2026-12-01",
+  // @anthropic-ai/sdk が Node.js の API を使う場合に備えて有効にする
+  "compatibility_flags": ["nodejs_compat"],
+  "assets": {
+    // vite build の出力
+    "directory": "./dist",
+    "binding": "ASSETS",
+    // /api/* だけ Worker のコードを先に通し、それ以外は静的ファイルをそのまま返す
+    "run_worker_first": ["/api/*"]
+  }
+}

@@ -1,7 +1,7 @@
 import Anthropic from "@anthropic-ai/sdk";
-import { parseReviewSummary, reviewText } from "../../src/pages/analyze/spotReview";
+import { parseReviewSummary, reviewText } from "../src/pages/analyze/spotReview";
 
-type Env = { readonly ANTHROPIC_API_KEY?: string };
+export type ReviewEnv = { readonly ANTHROPIC_API_KEY?: string };
 
 const MODEL = "claude-haiku-5-5";
 
@@ -44,7 +44,8 @@ const json = (body: unknown, status = 200): Response =>
 
 const errorResponse = (message: string, status: number): Response => json({ error: message }, status);
 
-export const onRequestPost: PagesFunction<Env> = async ({ request, env }) => {
+/** POST /api/review。集計の JSON を受け取り、AI のレビューの文章を返す */
+export async function handleReview(request: Request, env: ReviewEnv): Promise<Response> {
   if (!env.ANTHROPIC_API_KEY) {
     console.error("ANTHROPIC_API_KEY が設定されていません");
     return errorResponse("サーバーの設定が不足しています", 500);
@@ -95,4 +96,4 @@ export const onRequestPost: PagesFunction<Env> = async ({ request, env }) => {
     console.error("レビューの生成中に予期しないエラー", e);
     return errorResponse("レビューの生成に失敗しました", 500);
   }
-};
+}
