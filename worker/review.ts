@@ -39,6 +39,21 @@ const SYSTEM_PROMPT = `あなたは 6 人制ノーリミットホールデム（
 - 集計データのスコアの数値は、文章中に書かないでください。このスコアはアプリ独自の指標で、ユーザーには意味が伝わらないためです。多い・少ない、改善した・悪化した、などの言葉で表現してください。
 - 「オープン対応」「3bet対応」「4bet対応」という表現は使わないでください。「オープンレンジ」「ディフェンスレンジ」「3betに対して〜」などの表現を推奨します。`;
 
+/** ポジション名（"UTG/HJ" のような分類名のスラッシュを置き換えるため） */
+const POSITION_PATTERN = "UTG|HJ|CO|BTN|SB|BB";
+/** "CO/BTN" や "CO / BTN"、全角の "CO／BTN"。"UTG/HJ/CO" のように続く場合は、置き換えを繰り返して全部変える */
+const POSITION_SLASH = new RegExp(`\\b(${POSITION_PATTERN})\\s*[/／]\\s*(?=(?:${POSITION_PATTERN})\\b)`, "g");
+
+/**
+ * プロンプトで禁止しても出てしまう言い回しを置き換える。
+ * - 「オープン対応」→「オープンレンジ」、「3bet対応」→「3betレンジ」、「4bet対応」→「4betレンジ」（間の空白も許す）
+ * - ポジションの間のスラッシュは「や」（「CO/BTN」→「COやBTN」）
+ */
+const fixWording = (text: string): string =>
+  text
+    .replace(/(オープン|3bet|4bet)\s*対応/gi, (_, spot: string) => `${spot}レンジ`)
+    .replace(POSITION_SLASH, "$1や");
+
 const json = (body: unknown, status = 200): Response =>
   new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json; charset=utf-8" } });
 
@@ -74,7 +89,7 @@ export async function handleReview(request: Request, env: ReviewEnv): Promise<Re
       console.error("レビューの生成を拒否されました", response.stop_details);
       return errorResponse("レビューを生成できませんでした", 502);
     }
-    const text = response.content.flatMap((b) => (b.type === "text" ? [b.text] : [])).join("").trim();
+    const text = fixWording(response.content.flatMap((b) => (b.type === "text" ? [b.text] : [])).join("").trim());
     if (text === "") {
       console.error("レビューの本文が空です", response.stop_reason);
       return errorResponse("レビューを生成できませんでした", 502);

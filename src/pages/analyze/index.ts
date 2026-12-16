@@ -249,7 +249,8 @@ async function refreshReview(): Promise<void> {
     if (id !== reviewRequestId) return;
     const review = { text, updatedAt: new Date() };
     state.savedReview = review;
-    state.reviewExpanded = false;
+    // 新しいレビューは全文を読めるよう、開いた状態で出す
+    state.reviewExpanded = true;
     state.reviewRequest = { status: "idle" };
     try {
       saveReview(mode, review);
