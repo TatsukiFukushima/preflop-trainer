@@ -1,6 +1,5 @@
 import { Check, CheckCheck, CircleExclamationPoint, createElement, type IconNode } from "lucide";
 import { handGridHtml } from "../../components/handGrid";
-import { helpHtml } from "../../components/help";
 import { ACTION_GROUPS, JUDGED_EVALUATIONS, countOf, judgedCount, type ActionGroup, type EvalTally, type JudgedEvaluation, type Report } from "./report";
 
 const EVALUATION_LABEL: Record<JudgedEvaluation, string> = { best: "大正解", good: "正解", miss: "ミス" };
@@ -13,7 +12,7 @@ export function evaluationIconHtml(ev: JudgedEvaluation, size = 24): string {
 }
 const GROUP_LABEL: Record<ActionGroup, string> = { raise: "Allin / Raise", call: "Call / Check", fold: "Fold" };
 
-const REPORT_HELP = "判定不可のスポットは含みません。\n赤: Raise過多\n緑: call過多\n青: フォールド過多\n濃い緑: 正解\n無色: 未判定";
+export const REPORT_HELP = "判定不可のスポットは含みません。\n赤: Raise過多\n緑: call過多\n青: フォールド過多\n濃い緑: 正解\n無色: 未判定";
 
 const percent = (n: number, of: number): string => (of === 0 ? "-" : `${((n / of) * 100).toFixed(1)}%`);
 
@@ -68,7 +67,7 @@ export function reportHtml(report: Report | null, selected: string | null): stri
   const target = selected ?? "全ハンド";
   return `
     <div class="report">
-      <p class="report-hands">${judgedCount(report.total)} hands ${helpHtml(REPORT_HELP)}</p>
+      <p class="report-hands">${judgedCount(report.total)} hands</p>
       ${handGridHtml(selected, (h) => tallyBackground(report.byHand.get(h)))}
       <p class="report-target">${target}<span class="report-judged">${tally === undefined ? 0 : judgedCount(tally)} hands</span></p>
       ${tally === undefined

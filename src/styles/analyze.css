@@ -4,8 +4,8 @@
 .analyze .reset-logs { margin-top: 24px; }
 .analyze-mode { margin: 8px 0 12px; }
 
-/* Stats / Report。PC 幅では縦に並べ、タブは出さない */
-.analyze-section + .analyze-section { margin-top: 24px; }
+/* Review / Stats / Report。PC 幅では縦に並べ、タブは出さない */
+.analyze-section + .analyze-section { margin-top: 48px; }
 .analyze-tabs { display: none; }
 .analyze-tab {
   flex: 1;
@@ -14,6 +14,30 @@
   cursor: pointer;
 }
 .analyze-tab.is-active { color: var(--color-text); border-bottom-color: var(--color-accent); }
+
+/* AI レビュー */
+.review {
+  max-width: 480px;
+  padding: 12px 14px; border: 1px solid #2a3036; border-radius: 8px;
+  font-size: 14px; line-height: 1.6;
+}
+/* pre-wrap: AI の文章の改行をそのまま出す */
+.review-text { white-space: pre-wrap; }
+/* 畳んだ状態: 先頭の 6 行のみ、下端を薄くして続きがあることを示す */
+.review-text.is-collapsed {
+  max-height: calc(1.6em * 6); overflow: hidden;
+  mask-image: linear-gradient(to bottom, #000 60%, transparent);
+}
+.review-toggle {
+  margin-top: 4px; padding: 4px 0; border: 0; background: none;
+  font: inherit; font-size: 13px; color: var(--color-accent); cursor: pointer;
+}
+.analyze .review-placeholder { color: var(--color-muted); }
+.review-refresh:disabled { opacity: 0.5; cursor: default; filter: none; }
+.analyze .review-error { margin-top: 12px; font-size: 13px; color: var(--color-danger); }
+.review-footer { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 12px; }
+.review-updated { font-size: 12px; color: var(--color-muted); }
+.analyze .review-refresh { padding: 6px 12px; font-size: 13px; }
 
 /* レポート（13×13 の表と、選んだハンドの評価） */
 .report {

@@ -8,11 +8,14 @@ import type { HandLog } from "../../lib/handCodec";
 import { loadRangeBook } from "../../lib/range";
 import { POSITIONS } from "../../lib/table";
 import { clearHandLogs, loadHandLogs } from "../../services/handLogs";
+import { clearSavedReview, loadSavedReview, requestReview, saveReview, type SavedReview } from "../../services/aiReview";
 import { loadModeId, saveModeId } from "../../services/mode";
 import { computeHistory, type HistoryEntry } from "./history";
 import { HISTORY_PAGE_SIZE, historyModalHtml, historySectionHtml, type BookState } from "./historyView";
 import { computeReport, type Report } from "./report";
-import { reportHtml } from "./reportView";
+import { REPORT_HELP, reportHtml } from "./reportView";
+import { hideUnneededReviewToggle, reviewHtml, type ReviewRequest } from "./reviewView";
+import { computeReviewSummary, reviewText, type ReviewSummary } from "./spotReview";
 import { computeStats, type Counts, type Stats } from "./stats";
 
 /** 読み込みに失敗した場合は null */
@@ -21,6 +24,16 @@ function loadLogsOrNull(mode: ModeId): HandLog[] | null {
     return loadHandLogs(mode);
   } catch (e) {
     console.error("ハンド履歴を読み込めませんでした", e);
+    return null;
+  }
+}
+
+/** 読み込みに失敗した場合は null */
+function savedReviewOrNull(mode: ModeId): SavedReview | null {
+  try {
+    return loadSavedReview(mode);
+  } catch (e) {
+    console.error("保存したレビューを読み込めませんでした", e);
     return null;
   }
 }
@@ -80,7 +93,7 @@ function historyOrNull(logs: readonly HandLog[] | null): HistoryEntry[] | null {
   }
 }
 
-type Tab = "stats" | "report";
+type Tab = "review" | "stats" | "report";
 
 const initialMode = loadModeId();
 const initialLogs = loadLogsOrNull(initialMode);
@@ -97,6 +110,9 @@ const state: {
   modalRangeHand: string | null;
   book: BookState;
   tab: Tab;
+  savedReview: SavedReview | null;
+  reviewRequest: ReviewRequest;
+  reviewExpanded: boolean;
   confirmingReset: boolean;
 } = {
   mode: initialMode,
@@ -115,6 +131,11 @@ const state: {
   book: { status: "loading" },
   /** スマホ幅で表示するタブ（PC 幅では両方を縦に並べるため使わない） */
   tab: "stats",
+  /** そのモードで最後に生成した AI レビュー（未生成・読み込み失敗時は null） */
+  savedReview: savedReviewOrNull(initialMode),
+  reviewRequest: { status: "idle" },
+  /** レビューの文章を全部表示しているか */
+  reviewExpanded: false,
   confirmingReset: false,
 };
 
@@ -126,6 +147,10 @@ function setLogs(logs: HandLog[] | null): void {
   state.history = historyOrNull(logs);
   state.historyLimit = HISTORY_PAGE_SIZE;
   state.openedEntry = null;
+  reviewRequestId++;
+  state.savedReview = savedReviewOrNull(state.mode);
+  state.reviewRequest = { status: "idle" };
+  state.reviewExpanded = false;
 }
 
 function loadBook(mode: ModeId): void {
@@ -171,19 +196,72 @@ function render(): void {
   app.innerHTML = `
     <main class="analyze">
       ${modeSelectHtml(state.mode, "analyze-mode")}
-      <div class="analyze-tabs" role="tablist">${tabButton("stats", "Stats")}${tabButton("report", "Report")}</div>
+      <div class="analyze-tabs" role="tablist">${tabButton("stats", "Stats")}${tabButton("report", "Report")}${tabButton("review", "Review")}</div>
+      ${section("review", "Review", reviewHtml({ saved: state.savedReview, request: state.reviewRequest, expanded: state.reviewExpanded }))}
       ${section("stats", "Stats", statsHtml(state.stats))}
-      ${section("report", "Report", reportHtml(state.report, state.reportHand) + historySectionHtml(state.history, state.reportHand, state.historyLimit))}
+      ${section("report", `Report ${helpHtml(REPORT_HELP)}`, reportHtml(state.report, state.reportHand) + historySectionHtml(state.history, state.reportHand, state.historyLimit))}
       <button class="btn btn-danger reset-logs" data-open-reset>ハンドログをリセット</button>
     </main>
     ${state.confirmingReset ? confirmModalHtml(logs) : ""}
     ${state.openedEntry ? historyModalHtml(state.openedEntry, state.book, state.modalRangeHand) : ""}`;
+  hideUnneededReviewToggle(app);
 }
 
 /** レポートのハンドを選ぶ。選択中のハンドをもう一度選ぶと解除（全ハンドの合計に戻る） */
 function toggleReportHand(hand: string): void {
   state.reportHand = state.reportHand === hand ? null : hand;
   state.historyLimit = HISTORY_PAGE_SIZE;
+  render();
+}
+
+/** 計算に失敗した場合は null */
+function reviewSummaryOrNull(logs: readonly HandLog[] | null): ReviewSummary | null {
+  if (logs === null) return null;
+  try {
+    return computeReviewSummary(logs);
+  } catch (e) {
+    console.error("レビュー用の集計ができませんでした", e);
+    return null;
+  }
+}
+
+/** 生成中にモードの切り替えやリセットがあったら、古い結果を捨てるための番号 */
+let reviewRequestId = 0;
+
+/** 集計して AI にレビューを依頼し、結果をモードごとに保存する */
+async function refreshReview(): Promise<void> {
+  if (state.reviewRequest.status === "loading") return;
+  const summary = reviewSummaryOrNull(state.logs);
+  if (summary === null) {
+    state.reviewRequest = { status: "error", message: "集計できませんでした" };
+    return render();
+  }
+  if (reviewText(summary) === "") {
+    state.reviewRequest = { status: "error", message: "レビューできる判断がまだありません" };
+    return render();
+  }
+  const id = ++reviewRequestId;
+  const mode = state.mode;
+  state.reviewRequest = { status: "loading" };
+  render();
+  try {
+    const text = await requestReview(summary);
+    if (id !== reviewRequestId) return;
+    const review = { text, updatedAt: new Date() };
+    state.savedReview = review;
+    state.reviewExpanded = false;
+    state.reviewRequest = { status: "idle" };
+    try {
+      saveReview(mode, review);
+    } catch (e) {
+      console.error("レビューを保存できませんでした", e);
+      state.reviewRequest = { status: "error", message: "レビューを保存できませんでした（次に開いたときは表示されません）" };
+    }
+  } catch (e) {
+    if (id !== reviewRequestId) return;
+    console.error("レビューを生成できませんでした", e);
+    state.reviewRequest = { status: "error", message: e instanceof Error ? e.message : "レビューを生成できませんでした" };
+  }
   render();
 }
 
@@ -216,6 +294,7 @@ function setConfirming(confirming: boolean): void {
 
 function resetLogs(): void {
   clearHandLogs(state.mode);
+  clearSavedReview(state.mode);
   setLogs([]);
   setConfirming(false);
 }
@@ -255,6 +334,11 @@ app.addEventListener("click", (e) => {
   const entry = el.closest<HTMLElement>("[data-history-entry]");
   if (entry) return openEntry(entry.dataset.historyEntry!);
   if (el.closest("[data-history-more]")) return showMoreHistory();
+  if (el.closest("[data-refresh-review]")) return void refreshReview();
+  if (el.closest("[data-toggle-review]")) {
+    state.reviewExpanded = !state.reviewExpanded;
+    return render();
+  }
   if (el.closest("[data-open-reset]")) return setConfirming(true);
   if (el.closest("[data-confirm-reset]")) return resetLogs();
   // モーダル内側のクリックでは閉じない（背景とキャンセルボタンのみ）
